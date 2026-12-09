@@ -5,6 +5,7 @@ import { loadNameMap, makeLabeler, namesEnabled, namesForcedOff, NO_NAMES, saveN
 import { clientIdConfigured, getToken, signIn, signOut } from "./lib/auth.ts";
 import { demoActive, demoMatchesFor, demoOutbox, demoOutboxOn, demoTabsFor, demoUpcomingFor } from "./lib/demo.ts";
 import { buildModel } from "./lib/model.ts";
+import { dayStartRow, mileageSetRow, parseMileage, type MileageData } from "./lib/mileage.ts";
 import { parseOutbox, sendRow, type MarkAction, type OutboxItem, type SendAction } from "./lib/outbox.ts";
 import { matchesWaiting, NO_FILTER, parseMatches, type ArItem, type Decision, type Match, type MatchChoice, type Tx, type TxFilter } from "./lib/parse.ts";
 import { parseOnboarding, type OnboardingRow } from "./lib/onboarding.ts";
@@ -16,6 +17,7 @@ import { ClientsScreen } from "./screens/ClientsScreen.tsx";
 import { DeadlinesScreen } from "./screens/DeadlinesScreen.tsx";
 import { InvoicesScreen, type Requested } from "./screens/InvoicesScreen.tsx";
 import { KitScreen } from "./screens/KitScreen.tsx";
+import { MileageScreen } from "./screens/MileageScreen.tsx";
 import { PayrollScreen } from "./screens/PayrollScreen.tsx";
 import { ReportsScreen } from "./screens/ReportsScreen.tsx";
 import { TodayScreen } from "./screens/TodayScreen.tsx";
@@ -25,7 +27,9 @@ const reader = createReader(getToken);
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
 // "payroll" and "kits" are reached from Deadlines and Today (the nav has no room for them at 390px); Deadlines stays lit.
-type Screen = "today" | "tx" | "clients" | "reports" | "ar" | "deadlines" | "payroll" | "kits";
+// "mileage" is reached from Invoices (where Create invoice confirms a visit's miles); Invoices stays lit.
+type Screen = "today" | "tx" | "clients" | "reports" | "ar" | "deadlines" | "payroll" | "kits" | "mileage";
+const MILEAGE_FROM = "1/1/2027"; // the app is the mileage source from this date; Stride before it
 // [screen, label, short label for a narrow phone nav]
 const NAV: [Screen, string, string][] = [["today", "Today", "Today"], ["tx", "Transactions", "Txns"], ["clients", "Clients", "Clients"], ["reports", "Reports", "Reports"], ["ar", "Invoices", "Invoices"], ["deadlines", "Deadlines", "Due"]];
 
@@ -87,6 +91,14 @@ export function App() {
     catch { setUpcoming(null); }
   }, [demo, signedIn]);
   useEffect(() => { void loadUpcoming(); }, [loadUpcoming]);
+  // Mileage per upcoming visit and each patient's settings (App Mileage, codes only): null until Python publishes it.
+  const [mileage, setMileage] = useState<MileageData | null>(null);
+  const loadMileage = useCallback(async () => {
+    if (demo || !signedIn) return;
+    try { const g = await reader.readMileage(); setMileage(g ? parseMileage(g) : null); }
+    catch { setMileage(null); }
+  }, [demo, signedIn]);
+  useEffect(() => { void loadMileage(); }, [loadMileage]);
   const [outboxNote, setOutboxNote] = useState("");
   const loadOutbox = useCallback(async () => {
     if (demo) return;
@@ -108,19 +120,19 @@ export function App() {
     setBusy(true); setError("");
     try {
       setTabs(await reader.read(force));
-      if (force) await Promise.all([loadOutbox(), loadUpcoming(), loadMatches(), loadOnboarding()]);
+      if (force) await Promise.all([loadOutbox(), loadUpcoming(), loadMatches(), loadOnboarding(), loadMileage()]);
     } catch (e) {
       if (e instanceof AuthExpiredError) { setSignedIn(false); setTabs(null); }
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally { setBusy(false); }
-  }, [loadOutbox, loadUpcoming, loadMatches, loadOnboarding]);
+  }, [loadOutbox, loadUpcoming, loadMatches, loadOnboarding, loadMileage]);
 
   const doSignIn = async () => {
     setError("");
     try { await signIn(); setSignedIn(true); await load(true); }
     catch (e) { setError(e instanceof Error ? e.message : "Sign-in failed"); }
   };
-  const doSignOut = () => { signOut(); reader.clear(); setNameMap(NO_NAMES); setTabs(null); setSignedIn(false); setSent([]); setOutbox(null); setRequested(new Map()); setApprovalSent(null); setFiled(new Set()); setUpcoming([]); setRequestedVisits(new Set()); setMarked(new Map()); setMatches(null); setOnboarding(null); setMatchAnswers(new Map()); };
+  const doSignOut = () => { signOut(); reader.clear(); setNameMap(NO_NAMES); setTabs(null); setSignedIn(false); setSent([]); setOutbox(null); setRequested(new Map()); setApprovalSent(null); setFiled(new Set()); setUpcoming([]); setRequestedVisits(new Set()); setMarked(new Map()); setMatches(null); setOnboarding(null); setMatchAnswers(new Map()); setMileage(null); };
 
   const model = useMemo(() => (tabs ? buildModel(tabs, todayIso(), sent) : null), [tabs, sent]);
 
@@ -168,6 +180,21 @@ export function App() {
     try { if (!demo) await reader.appendDecision(matchDecisionRow(m.id, choice, "", who)); }
     catch (e) { if (e instanceof AuthExpiredError) { setSignedIn(false); setTabs(null); } throw e; }
     setMatchAnswers((a) => new Map(a).set(m.id, choice));
+  };
+
+  // A mileage setting edit: one appended App Mileage Set row (latest per Code+After+Weekday wins). The screen shows the saved
+  // value at once through the field's own state; Python republishes App Mileage within the hour. Demo writes nothing.
+  const writeMileage = async (row: string[]) => {
+    try { if (!demo) await reader.appendMileageSet(row); }
+    catch (e) { if (e instanceof AuthExpiredError) { setSignedIn(false); setTabs(null); } throw e; }
+  };
+  const saveMileage = async (code: string, after: string, miles: number, weekday: string) => {
+    if (!who) return;
+    await writeMileage(mileageSetRow(code, after, miles, weekday, who));
+  };
+  const saveDayStart = async (weekday: string, place: string) => {
+    if (!who) return;
+    await writeMileage(dayStartRow(weekday, place, who));
   };
 
   // Payroll run approve or revoke: one appended row on App Approvals. The app pays and files nothing.
@@ -256,15 +283,17 @@ export function App() {
         {screen === "ar" && (
           <InvoicesScreen items={model.invoices} today={model.today} upcoming={upcoming} upToday={pacificToday()}
             requestedVisits={requestedVisits} onDraftVisit={draftVisit}
+            mileage={mileage?.visits} goMileage={() => go("mileage")}
             outbox={outbox} outboxNote={outboxNote} requested={requested}
             onSend={(i) => requestSend("SEND", i)} onCancel={(i) => requestSend("CANCEL", i)} onCloseOut={closeOut}
             marked={marked} onMark={markInvoice}
             matches={matches} matchAnswers={matchAnswers} latest={model.latest} onMatchAnswer={answerMatch} />
         )}
+        {screen === "mileage" && <MileageScreen data={mileage} start={MILEAGE_FROM} onSet={saveMileage} onDayStart={saveDayStart} />}
       </main>
       <nav>
         {NAV.map(([s, label, short]) => (
-          <button key={s} className={screen === s || (s === "deadlines" && (screen === "payroll" || screen === "kits")) ? "on" : ""} aria-label={label} onClick={() => (s === "tx" ? goTx(false) : go(s))}>
+          <button key={s} className={screen === s || (s === "deadlines" && (screen === "payroll" || screen === "kits")) || (s === "ar" && screen === "mileage") ? "on" : ""} aria-label={label} onClick={() => (s === "tx" ? goTx(false) : go(s))}>
             <span className="full">{label}</span><span className="short">{short}</span>
           </button>
         ))}

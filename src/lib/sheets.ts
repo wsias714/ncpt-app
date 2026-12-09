@@ -6,9 +6,11 @@
 // `App Upcoming` (expected invoices, codes only) is read on its own, names on or off, so a missing tab (before the
 // script first publishes it) cannot fail the main batch.
 // `App Matches` (proposed deposit matches, codes only) is read on its own too: null when missing.
-// Writes are appended rows to four input tabs: `App Decisions` (bookings), `App Send` (invoice approvals),
-// `App Approvals` (payroll run approve or revoke) and `App Filings` (a filing recorded as done). The app
-// pays, files and submits nothing; Python reads these rows at the next publish.
+// `App Mileage` (mileage per upcoming visit and each patient's settings, codes only) is read on its own: null when missing.
+// Writes are appended rows to five input tabs: `App Decisions` (bookings), `App Send` (invoice approvals),
+// `App Approvals` (payroll run approve or revoke), `App Filings` (a filing recorded as done) and `App Mileage Set`
+// (a mileage setting edit). The app pays, files and submits nothing; Python reads these rows at the next publish.
+import { MILEAGE_SET_TAB, MILEAGE_TAB } from "./mileage.ts";
 import { MATCHES_TAB, type Grid, type MatchChoice } from "./parse.ts";
 import { FILINGS_TAB } from "./filings.ts";
 import { CODES_TAB } from "./names.ts";
@@ -59,6 +61,11 @@ export function sendUrl(sheetId: string): string {
 // [Kind, Ref, Fingerprint, Amounts (JSON), Action, Who, When]
 export function approvalsUrl(sheetId: string): string {
   return `${BASE(sheetId)}/values/${encodeURIComponent(APPROVALS_TAB + "!A:G")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`;
+}
+
+// [Code, After, Miles, Weekday, Who, When]: one mileage setting edit (latest row per Code+After+Weekday wins).
+export function mileageSetUrl(sheetId: string): string {
+  return `${BASE(sheetId)}/values/${encodeURIComponent(MILEAGE_SET_TAB + "!A:F")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`;
 }
 
 // [Id, Period, Confirmation, Amount, Filed on, Method, Who, When, Note]
@@ -156,12 +163,26 @@ export function createReader(
         return null;
       }
     },
+    // Mileage per upcoming visit and each patient's settings (generated tab, codes only). Missing tab or any non-auth
+    // failure = null (nothing shown).
+    async readMileage(): Promise<Grid | null> {
+      const headers = auth();
+      try {
+        const res = await fetchFn(tabUrl(sheetId, MILEAGE_TAB), { headers });
+        if (res.status === 401) throw new AuthExpiredError("Sign-in expired");
+        return res.ok ? (((await res.json()) as { values?: Grid }).values ?? []) : null;
+      } catch (e) {
+        if (e instanceof AuthExpiredError) throw e;
+        return null;
+      }
+    },
     // Writes: one appended row on App Decisions (a booking), App Send (an invoice approval), App Approvals
-    // (a payroll run approve/revoke) or App Filings (a filing recorded as done).
+    // (a payroll run approve/revoke), App Filings (a filing recorded as done) or App Mileage Set (a mileage edit).
     async appendDecision(row: string[]): Promise<void> { return append(appendUrl(sheetId), row); },
     async appendSend(row: string[]): Promise<void> { return append(sendUrl(sheetId), row); },
     async appendApproval(row: string[]): Promise<void> { return append(approvalsUrl(sheetId), row); },
     async appendFiling(row: string[]): Promise<void> { return append(filingsUrl(sheetId), row); },
+    async appendMileageSet(row: string[]): Promise<void> { return append(mileageSetUrl(sheetId), row); },
     clear(): void { cache = null; },
   };
   async function append(url: string, row: string[]): Promise<void> {

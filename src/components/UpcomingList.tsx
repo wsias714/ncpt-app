@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { mileageNote, type MileageVisit } from "../lib/mileage.ts";
 import { money } from "../lib/parse.ts";
 import {
   billingLabel, blockedReason, canCreate, confirmText, isMonthly, missingNote, soFar, timeRange, todoList, unlinkedLine,
@@ -17,7 +18,7 @@ const STATE_CLASS: Record<UpState, string> = {
 // Billing that never emails: the draft shows up under Needs attention for Mark issued, not under Ready to send.
 const handOver = (r: UpcomingRow) => r.billing === "at_visit" || r.billing === "none";
 
-function Item({ r, requested, onCreate }: { r: UpcomingRow; requested: boolean; onCreate: (r: UpcomingRow) => void }) {
+function Item({ r, requested, onCreate, mileage }: { r: UpcomingRow; requested: boolean; onCreate: (r: UpcomingRow) => void; mileage?: MileageVisit }) {
   const label = useLabel();
   const wave = r.state === "WAVE";
   const reason = blockedReason(r);
@@ -47,6 +48,7 @@ function Item({ r, requested, onCreate }: { r: UpcomingRow; requested: boolean; 
         <div className="todoact">
           <button className="btn sm" disabled={!canCreate(r)} onClick={() => onCreate(r)}>Create invoice</button>
           {reason && <span className="sub">{reason}</span>}
+          {mileageNote(mileage) && <span className={"sub" + (mileage?.miles === null ? " amber" : "")}>{mileageNote(mileage)}</span>}
         </div>
       ) : (
         reason && <div className="sub">{reason[0].toUpperCase() + reason.slice(1)}</div>
@@ -60,10 +62,11 @@ interface Props {
   today: string; // Pacific
   requested: ReadonlySet<string>; // App Upcoming keys asked for this session
   onCreate: (r: UpcomingRow) => Promise<void>;
+  mileage?: ReadonlyMap<string, MileageVisit>; // App Mileage, by App Upcoming key: creating the invoice confirms the miles
 }
 
 // To do, next 7 days (App Upcoming). Codes only, so it works with names off.
-export function UpcomingList({ rows, today, requested, onCreate }: Props) {
+export function UpcomingList({ rows, today, requested, onCreate, mileage }: Props) {
   const label = useLabel();
   const [confirm, setConfirm] = useState<UpcomingRow | null>(null);
   const list = todoList(rows ?? [], today);
@@ -79,7 +82,7 @@ export function UpcomingList({ rows, today, requested, onCreate }: Props) {
         <div key={g.key} className="dayg">
           <h4>{g.label}</h4>
           <ul className="list">
-            {g.rows.map((r) => <Item key={r.key} r={r} requested={requested.has(r.key)} onCreate={setConfirm} />)}
+            {g.rows.map((r) => <Item key={r.key} r={r} requested={requested.has(r.key)} onCreate={setConfirm} mileage={mileage?.get(r.key)} />)}
           </ul>
         </div>
       ))}
@@ -88,6 +91,8 @@ export function UpcomingList({ rows, today, requested, onCreate }: Props) {
         <ConfirmSheet title={label(confirm.code)} confirmLabel="Create invoice" onConfirm={() => onCreate(confirm)} onClose={() => setConfirm(null)}>
           <p><strong>{confirmText(confirm)}</strong></p>
           <p className="sub">Billing: {billingLabel(confirm.billing)}</p>
+          {mileageNote(mileage?.get(confirm.key)).startsWith("Mileage ") && !mileageNote(mileage?.get(confirm.key)).startsWith("Mileage:") &&
+            <p className="sub">{mileageNote(mileage?.get(confirm.key))}.</p>}
           {missingNote(confirm) && (
             <p className="warn">{isMonthly(confirm) ? "Some visits this month have no visit note yet." : "There is no visit note for this visit yet."} Bill only if the visit happened as booked.</p>
           )}

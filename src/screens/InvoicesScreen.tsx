@@ -3,6 +3,7 @@ import { useLabel } from "../components/NamesContext.tsx";
 import { UpcomingList } from "../components/UpcomingList.tsx";
 import { ConfirmSheet } from "../components/ConfirmSheet.tsx";
 import { AwaitingOk, type MatchAnswers } from "../components/MatchCards.tsx";
+import type { MileageVisit } from "../lib/mileage.ts";
 import { canApprove, cardState, type MarkAction, type OutboxItem, type OutboxRequest } from "../lib/outbox.ts";
 import { invoiceStats, money, type ArItem, type Decision, type Match, type MatchChoice } from "../lib/parse.ts";
 import type { UpcomingRow } from "../lib/upcoming.ts";
@@ -16,6 +17,8 @@ interface Props {
   upToday: string;                // Pacific date, for the 7-day list
   requestedVisits: ReadonlySet<string>; // App Upcoming keys asked for this session
   onDraftVisit: (r: UpcomingRow) => Promise<void>;
+  mileage?: ReadonlyMap<string, MileageVisit>; // App Mileage by App Upcoming key; Create invoice confirms the visit's miles
+  goMileage?: () => void;                      // open the Mileage screen (each patient's miles)
   outbox: OutboxItem[] | null; // null: not loaded (names off, or not signed in)
   outboxNote?: string;         // why it did not load, when it failed (shown instead of the names-off hint)
   requested: Requested;
@@ -103,7 +106,8 @@ export function InvoicesScreen(p: Props) {
     <section>
       <h2>Invoices</h2>
       {p.onMatchAnswer && <AwaitingOk matches={p.matches ?? null} answers={p.matchAnswers ?? new Map()} latest={p.latest ?? new Map()} onAnswer={p.onMatchAnswer} />}
-      <UpcomingList rows={p.upcoming} today={p.upToday} requested={p.requestedVisits} onCreate={p.onDraftVisit} />
+      <UpcomingList rows={p.upcoming} today={p.upToday} requested={p.requestedVisits} onCreate={p.onDraftVisit} mileage={p.mileage} />
+      {p.goMileage && <p className="sub">Creating an invoice also confirms the visit's mileage. <button className="btn sm alt" onClick={p.goMileage}>Edit mileage per patient</button></p>}
 
       <h3>Ready to send <span className="muted">{outbox === null ? st.readyToSend.length : ready.length}</span></h3>
       {outbox === null ? (

@@ -159,6 +159,10 @@ nav button .short { display: none; }
 .todoact { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px; }
 .todoact.three { gap: 8px; } .todoact.three .btn { flex: 1 1 0; min-width: 0; padding: 10px 6px; }
 .btn.sm { padding: 8px 14px; font-size: .9rem; }
+.mfield { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.mfield input[type="number"] { width: 5.5rem; }
+.mfield input[type="text"] { flex: 1 1 8rem; min-width: 0; }
+.mfield.addleg { margin-top: 8px; }
 .btn.danger { background: var(--warn); color: var(--bg); }
 .btn.alt.sm { color: var(--warn); border-color: var(--warn); }
 .amber { color: var(--amber); }
