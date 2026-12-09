@@ -289,7 +289,10 @@ export function App() {
             marked={marked} onMark={markInvoice}
             matches={matches} matchAnswers={matchAnswers} latest={model.latest} onMatchAnswer={answerMatch} />
         )}
-        {screen === "mileage" && <MileageScreen data={mileage} start={MILEAGE_FROM} onSet={saveMileage} onDayStart={saveDayStart} />}
+        {screen === "mileage" && (
+          <MileageScreen data={mileage} start={MILEAGE_FROM} onSet={saveMileage} onDayStart={saveDayStart}
+            knownCodes={[...new Set((upcoming ?? []).filter((r) => r.code && r.billing !== "monthly").map((r) => r.code))]} />
+        )}
       </main>
       <nav>
         {NAV.map(([s, label, short]) => (

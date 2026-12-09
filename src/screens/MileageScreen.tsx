@@ -8,6 +8,7 @@ import {
 interface Props {
   data: MileageData | null; // null: not published yet
   start: string;            // first date the app counts (the app is the source from then)
+  knownCodes?: string[];    // codes with a visit on the To do list, so a patient can get miles before their first counted visit
   onSet: (code: string, after: string, miles: number, weekday: string) => Promise<void>;
   onDayStart: (weekday: string, place: string) => Promise<void>;
 }
@@ -61,13 +62,13 @@ function AddLeg({ code, others, onSet }: { code: string; others: string[]; onSet
   );
 }
 
-export function MileageScreen({ data, start, onSet, onDayStart }: Props) {
+export function MileageScreen({ data, start, knownCodes = [], onSet, onDayStart }: Props) {
   const label = useLabel();
   const [place, setPlace] = useState("");
   const [weekday, setWeekday] = useState<string>("Tue");
   const [msg, setMsg] = useState("");
   if (!data) return <section><h2>Mileage</h2><p className="muted">Mileage has not been published yet. The app counts miles from {start}; until then Stride stays the source.</p></section>;
-  const codes = mileageCodes(data);
+  const codes = [...new Set([...mileageCodes(data), ...knownCodes])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   const starts = dayStarts(data);
   const places = [...new Set([...starts.map((s) => s.after), ...data.settings.filter((s) => s.after && !s.after.startsWith("Customer ")).map((s) => s.after)])];
   const sorted = (xs: MileageSetting[]) => [...xs].sort((a, b) => a.after.localeCompare(b.after));
