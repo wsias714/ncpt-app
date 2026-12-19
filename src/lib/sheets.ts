@@ -7,6 +7,7 @@
 // script first publishes it) cannot fail the main batch.
 // `App Matches` (proposed deposit matches, codes only) is read on its own too: null when missing.
 // `App Mileage` (mileage per upcoming visit and each patient's settings, codes only) is read on its own: null when missing.
+// Feedback taps are appended to `App Feedback` (the typed note only).
 // Writes are appended rows to five input tabs: `App Decisions` (bookings), `App Send` (invoice approvals),
 // `App Approvals` (payroll run approve or revoke), `App Filings` (a filing recorded as done) and `App Mileage Set`
 // (a mileage setting edit). The app pays, files and submits nothing; Python reads these rows at the next publish.
@@ -71,6 +72,12 @@ export function mileageSetUrl(sheetId: string): string {
 // [Id, Period, Confirmation, Amount, Filed on, Method, Who, When, Note]
 export function filingsUrl(sheetId: string): string {
   return `${BASE(sheetId)}/values/${encodeURIComponent(FILINGS_TAB + "!A:I")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`;
+}
+
+// [Id, Kind, Text, When, Who, Device, Version]: one Feedback tap (feedbackRow.ts).
+export const FEEDBACK_TAB = "App Feedback";
+export function feedbackUrl(sheetId: string): string {
+  return `${BASE(sheetId)}/values/${encodeURIComponent(FEEDBACK_TAB + "!A:G")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`;
 }
 
 // [Entry, Account, Note, Who, When]. Account is a chart code (re-book) or IGNORE (Note = the reason, codes only).
@@ -183,6 +190,7 @@ export function createReader(
     async appendApproval(row: string[]): Promise<void> { return append(approvalsUrl(sheetId), row); },
     async appendFiling(row: string[]): Promise<void> { return append(filingsUrl(sheetId), row); },
     async appendMileageSet(row: string[]): Promise<void> { return append(mileageSetUrl(sheetId), row); },
+    async appendFeedback(row: string[]): Promise<void> { return append(feedbackUrl(sheetId), row); },
     clear(): void { cache = null; },
   };
   async function append(url: string, row: string[]): Promise<void> {
