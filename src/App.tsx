@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BookingSheet } from "./components/BookingSheet.tsx";
+import { FeedbackLink } from "./components/FeedbackLink.tsx";
+import { startFeedback } from "./feedback.ts";
 import { NamesContext } from "./components/NamesContext.tsx";
 import { loadNameMap, makeLabeler, namesEnabled, namesForcedOff, NO_NAMES, saveNamesPref, savedNamesPref, type NameMap } from "./lib/names.ts";
 import { clientIdConfigured, getToken, signIn, signOut } from "./lib/auth.ts";
@@ -134,6 +136,15 @@ export function App() {
   };
   const doSignOut = () => { signOut(); reader.clear(); setNameMap(NO_NAMES); setTabs(null); setSignedIn(false); setSent([]); setOutbox(null); setRequested(new Map()); setApprovalSent(null); setFiled(new Set()); setUpcoming([]); setRequestedVisits(new Set()); setMarked(new Map()); setMatches(null); setOnboarding(null); setMatchAnswers(new Map()); setMileage(null); };
 
+  // Feedback: started once signed in, so a note saved while signed out is sent now. Demo sends nothing.
+  const [feedback, setFeedback] = useState<ReturnType<typeof startFeedback> | null>(null);
+  useEffect(() => {
+    if (!signedIn) return;
+    const widget = startFeedback(async (row) => { if (!demo) await reader.appendFeedback(row); }, getWho);
+    setFeedback(widget);
+    void widget.flush();
+  }, [signedIn, demo]);
+
   const model = useMemo(() => (tabs ? buildModel(tabs, todayIso(), sent) : null), [tabs, sent]);
 
   const saveDecision = async (tx: Tx, account: string, note: string) => {
@@ -263,6 +274,7 @@ export function App() {
           ? <span className="muted">Names off</span>
           : <button className="link" onClick={toggleNames} aria-pressed={namesOn}>Names {namesOn ? "on" : "off"}</button>}
         <button className="link" onClick={() => load(true)} disabled={busy}>{busy ? "..." : "Refresh"}</button>
+        <FeedbackLink onOpen={() => feedback?.open()} />
         <button className="link" onClick={doSignOut}>Sign out</button>
       </header>
       {error && <p className="warn pad">{error}</p>}
