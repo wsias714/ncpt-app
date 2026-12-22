@@ -26,7 +26,6 @@ import { TodayScreen } from "./screens/TodayScreen.tsx";
 import { TransactionsScreen } from "./screens/TransactionsScreen.tsx";
 
 const reader = createReader(getToken);
-const todayIso = () => new Date().toISOString().slice(0, 10);
 
 // "payroll" and "kits" are reached from Deadlines and Today (the nav has no room for them at 390px); Deadlines stays lit.
 // "mileage" is reached from Invoices (where Create invoice confirms a visit's miles); Invoices stays lit.
@@ -39,7 +38,7 @@ export function App() {
   const demo = demoActive(window.location.search); // dev server only: fixtures, no sign-in
   const [who, setWhoState] = useState<Who | null>(demo ? "Wade" : getWho());
   const [signedIn, setSignedIn] = useState(demo);
-  const [tabs, setTabs] = useState<Tabs | null>(demo ? demoTabsFor(window.location.search, todayIso()) : null);
+  const [tabs, setTabs] = useState<Tabs | null>(demo ? demoTabsFor(window.location.search, pacificToday()) : null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [screen, setScreen] = useState<Screen>("today");
@@ -71,7 +70,7 @@ export function App() {
   const [requestedVisits, setRequestedVisits] = useState<ReadonlySet<string>>(new Set()); // App Upcoming keys, this session
   const [marked, setMarked] = useState<ReadonlyMap<string, MarkAction>>(new Map()); // invoice number -> action, this session
   // Proposed deposit matches (App Matches, codes only): read on its own, null when the tab is missing or fails.
-  const [matches, setMatches] = useState<Match[] | null>(demo ? parseMatches(demoMatchesFor(window.location.search, todayIso())) : null);
+  const [matches, setMatches] = useState<Match[] | null>(demo ? parseMatches(demoMatchesFor(window.location.search, pacificToday())) : null);
   const [matchAnswers, setMatchAnswers] = useState<ReadonlyMap<string, MatchChoice>>(new Map()); // this session, by Match id
   const loadMatches = useCallback(async () => {
     if (demo || !signedIn) return;
@@ -145,7 +144,7 @@ export function App() {
     void widget.flush();
   }, [signedIn, demo]);
 
-  const model = useMemo(() => (tabs ? buildModel(tabs, todayIso(), sent) : null), [tabs, sent]);
+  const model = useMemo(() => (tabs ? buildModel(tabs, pacificToday(), sent) : null), [tabs, sent]);
 
   const saveDecision = async (tx: Tx, account: string, note: string) => {
     if (!who) return;
