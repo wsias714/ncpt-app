@@ -3,8 +3,6 @@
 // text (ISO or M/D/YYYY, "12" or 12) or as Sheets serial numbers.
 import { daysBetween, text, toNumber, type Grid } from "./parse.ts";
 
-export const DEADLINES_TAB = "App Deadlines";
-
 export type DeadlineState = "done" | "open" | "blocked" | "verify" | "undated" | "exempt";
 export type Band = "overdue" | "soon" | "month" | "later" | "done" | "blocked" | "none";
 

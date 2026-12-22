@@ -6,7 +6,6 @@ import { parseDate } from "./deadlines.ts";
 import { text, toNumber, type Grid } from "./parse.ts";
 import type { Who } from "./who.ts";
 
-export const PAYROLL_TAB = "App Payroll";
 export const APPROVALS_TAB = "App Approvals";
 
 export type ApprovalState = "approved" | "stale" | "none" | "revoked";
@@ -99,8 +98,6 @@ export function approveBlockedWhy(run: PayrollRun): string {
 export function approvalRow(action: ApprovalAction, run: PayrollRun, who: Who, now: Date = new Date()): string[] {
   return ["PAYROLL_RUN", run.ref, run.fingerprint, action === "APPROVE" ? run.amountsJson : "", action, who, now.toISOString()];
 }
-
-export const amountOf = (run: PayrollRun, key: string): number | null => run.amounts.find((a) => a.key === key)?.amount ?? null;
 
 /** Exactly what to type into a portal: two decimals, no $ and no thousands commas. */
 export const copyAmount = (n: number): string => n.toFixed(2);

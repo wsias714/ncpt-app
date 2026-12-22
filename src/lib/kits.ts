@@ -6,8 +6,6 @@
 import type { Deadline } from "./deadlines.ts";
 import { text, toNumber, type Grid } from "./parse.ts";
 
-export const KITS_TAB = "App Kits";
-
 export type KitStatus = "ready" | "verify" | "check" | "blocked";
 export type TieStatus = "ok" | "FAIL" | "n/a";
 
