@@ -215,7 +215,7 @@ describe("helpers", () => {
 });
 
 
-// Made-up months shaped like the real figures: a quarterly payroll in Sep, a young ledger starting in January.
+// Invented months: a quarterly payroll in Sep, a young ledger starting in January.
 describe("profit windows (3M, 6M, 12M are full months; 1M is the open month)", () => {
   const row = (month: string, netCash: number, netWages = 0, k401 = 0): MonthRow => ({
     month, income: netCash === 0 ? 0 : Math.max(0, netCash) + 1000, expense: netCash === 0 ? 0 : 1000, netCash, netAccrual: netCash, cashEnd: 0, arEnd: 0, cardEnd: 0, netWages, k401,
@@ -223,7 +223,7 @@ describe("profit windows (3M, 6M, 12M are full months; 1M is the open month)", (
   const base = [
     row("2026-01", 2000), row("2026-02", 1500), row("2026-03", 900), row("2026-04", 1200), row("2026-05", 800), row("2026-06", 700),
     row("2026-07", 400),
-    row("2026-08", 11159.12), row("2026-09", -17140.04, 11381.25, 3125), row("2026-10", 6364.65),
+    row("2026-08", 900.12), row("2026-09", -1200.04, 700, 21), row("2026-10", 500.65),
   ];
 
   it("on Nov 1 the 3M window is Aug to Oct with the payroll quarter in it", () => {
@@ -232,8 +232,8 @@ describe("profit windows (3M, 6M, 12M are full months; 1M is the open month)", (
     expect(w.rows.map((r) => r.month)).toEqual(["2026-08", "2026-09", "2026-10"]);
     expect(w.label).toBe("Aug to Oct 2026 (3 full months)");
     const t = totals(w.rows);
-    expect(t.net).toBe(383.73);
-    expect(t.beforeOwnerPay).toBe(14889.98);
+    expect(t.net).toBe(200.73);
+    expect(t.beforeOwnerPay).toBe(921.73);
     expect(payrollSwingNote(w.rows, "3M")).toBe("");
   });
 
@@ -288,17 +288,17 @@ describe("profit windows (3M, 6M, 12M are full months; 1M is the open month)", (
   it("notes the quarterly payroll swing only for a window under 3 months that holds wages", () => {
     const monthly = [...base, row("2026-11", 350)];
     expect(payrollSwingNote(periodMonths(monthly, "2026-10-10", "1M"), "1M")).toBe(""); // October holds no wages
-    expect(payrollSwingNote([row("2026-09", -1, 11381.25, 3125)], "1M")).toBe("Payroll is paid quarterly, so single months swing; use 3M or longer.");
+    expect(payrollSwingNote([row("2026-09", -1, 700, 21)], "1M")).toBe("Payroll is paid quarterly, so single months swing; use 3M or longer.");
     expect(payrollSwingNote(periodMonths(monthly, "2026-12-01", "YTD").slice(-2), "YTD")).toBe("");
     expect(payrollSwingNote([row("2026-08", 1, 100), row("2026-09", 1, 100)], "YTD")).not.toBe(""); // January to February of a young year
-    expect(payrollSwingNote([row("2026-09", -1, 11381.25)], "3M")).toBe(""); // a short 3M is a short ledger, not a short window
+    expect(payrollSwingNote([row("2026-09", -1, 700)], "3M")).toBe(""); // a short 3M is a short ledger, not a short window
   });
 
   it("the chart plots the window's full months plus the open month, with both profit lines", () => {
     const monthly = [...base, row("2026-11", 350)];
     const pts = profitPoints(monthly, "2026-11-15", "3M");
     expect(pts.map((p) => [p.month, p.open])).toEqual([["2026-08", false], ["2026-09", false], ["2026-10", false], ["2026-11", true]]);
-    expect(pts[1]).toMatchObject({ after: -17140.04, before: -2633.79 }); // -17140.04 + 11381.25 + 3125
+    expect(pts[1]).toMatchObject({ after: -1200.04, before: -479.04 }); // -1200.04 + 700 + 21
     expect(profitPoints(monthly, "2026-11-15", "1M").map((p) => p.month)).toEqual(["2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]);
     // nothing booked yet in November: no open point, so the line never ends in a fake zero
     expect(profitPoints([...base, row("2026-11", 0)], "2026-11-01", "3M").map((p) => p.month)).toEqual(["2026-08", "2026-09", "2026-10"]);

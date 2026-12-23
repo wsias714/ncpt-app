@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { filingRow, validateFiling, type FilingInput } from "./filings.ts";
 
-const ok: FilingInput = { id: "F1", period: "2026Q4", confirmation: "ABC123", amount: "2,499", filedOn: "2027-01-28", method: "TaxBandits" };
+const ok: FilingInput = { id: "F1", period: "2026Q4", confirmation: "ABC123", amount: "1,193", filedOn: "2027-01-28", method: "TaxBandits" };
 const now = new Date("2027-01-28T17:00:00Z");
 
 describe("validateFiling", () => {
@@ -35,7 +35,7 @@ describe("validateFiling", () => {
 describe("filingRow", () => {
   it("is [Id, Period, Confirmation, Amount, Filed on, Method, Who, When, Note], trimmed", () => {
     const row = filingRow({ ...ok, id: " F1 ", confirmation: " ABC123 ", note: " late " }, "Julie", now);
-    expect(row).toEqual(["F1", "2026Q4", "ABC123", "2499.00", "2027-01-28", "TaxBandits", "Julie", "2027-01-28T17:00:00.000Z", "late"]);
+    expect(row).toEqual(["F1", "2026Q4", "ABC123", "1193.00", "2027-01-28", "TaxBandits", "Julie", "2027-01-28T17:00:00.000Z", "late"]);
     expect(row).toHaveLength(9);
   });
   it("leaves the amount blank when there is none and keeps a leading-zero confirmation as text", () => {

@@ -23,8 +23,8 @@ describe("parseKits", () => {
   it("keeps the fields in Order with the line, source and a copyable value", () => {
     const f = k("F1", "2026Q4").fields;
     expect(f.map((x) => x.line)).toEqual(["1", "2", "3", "4", "5a col 2", "13"]);
-    expect(f[1]).toMatchObject({ label: "Wages, tips and other compensation", display: "12,500.00", copy: "12500.00", source: "tracker Gross Payroll (row 4)" });
-    expect(f[2].copy).toBe("586.50");
+    expect(f[1]).toMatchObject({ label: "Wages, tips and other compensation", display: "1,000.00", copy: "1000.00", source: "tracker Gross Payroll (row 4)" });
+    expect(f[2].copy).toBe("40.00");
     expect(f[3]).toMatchObject({ display: "unchecked", copy: "unchecked" });
   });
   it("prints counts as whole numbers and keeps text values as published", () => {
@@ -32,7 +32,7 @@ describe("parseKits", () => {
     expect(k("C1", "2026Q4").fields[0]).toMatchObject({ display: "1 / 1 / 1", copy: "1 / 1 / 1" });
   });
   it('does not mistake "Total payments to all employees" for a head count', () => {
-    expect(k("F3", "2026").fields[1]).toMatchObject({ display: "52,500.00", copy: "52500.00" });
+    expect(k("F3", "2026").fields[1]).toMatchObject({ display: "4,000.00", copy: "4000.00" });
   });
   it("orders fields by Order even when rows arrive shuffled", () => {
     const shuffled = [kitsFixture[0], ...kitsFixture.slice(1).reverse()];
@@ -40,7 +40,7 @@ describe("parseKits", () => {
   });
   it("reads tie-outs with ok / FAIL / n/a, and verify and blocked notes", () => {
     expect(k("F1", "2026Q4").ties.map((t) => [t.name, t.status])).toEqual([["941_5A_EE_ER_SS", "ok"], ["941_13_VS_12", "FAIL"]]);
-    expect(k("F1", "2026Q4").ties[1]).toMatchObject({ value: "2499 / 2500", note: "a difference shows as a balance due or overpayment" });
+    expect(k("F1", "2026Q4").ties[1]).toMatchObject({ value: "193 / 200", note: "a difference shows as a balance due or overpayment" });
     expect(failingTies(k("F1", "2026Q4"))).toHaveLength(1);
     expect(k("F3", "2026").verify).toHaveLength(1);
     expect(k("F4", "2026").blocked).toEqual(["Q4 payroll has not been run"]);

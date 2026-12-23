@@ -84,7 +84,7 @@ describe("payroll approvals and filings", () => {
   });
   it("appends one filing row to App Filings only", async () => {
     const f = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) }));
-    const row = ["F1", "2026Q4", "ABC123", "2499.00", "2027-01-28", "TaxBandits", "Julie", "2027-01-28T17:00:00.000Z", ""];
+    const row = ["F1", "2026Q4", "ABC123", "193.00", "2027-01-28", "TaxBandits", "Julie", "2027-01-28T17:00:00.000Z", ""];
     await createReader(() => "tok", f, "SHEET").appendFiling(row);
     const [url, init] = f.mock.calls[0] as unknown as [string, { method: string; body: string }];
     expect(url).toBe(filingsUrl("SHEET"));

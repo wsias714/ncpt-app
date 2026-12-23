@@ -13,7 +13,7 @@ describe("parsePayroll", () => {
   it("reads the run amounts, with the Q4 made-up numbers", () => {
     expect(run.ref).toBe("2026Q4");
     const a = Object.fromEntries(run.amounts.map((x) => [x.key, x.amount]));
-    expect(a).toMatchObject({ gross: 12500, fed_pit: 586.5, ca_pit: 327.91, edd: 490.41, eftps: 2499 });
+    expect(a).toMatchObject({ gross: 1000, fed_pit: 40, ca_pit: 10, edd: 23, eftps: 193 });
     expect(run.amounts).toHaveLength(15);
   });
   it("reads checks with their status", () => {
@@ -24,19 +24,19 @@ describe("parsePayroll", () => {
   });
   it("reads legs: expected, clear-by date, status and the cleared details from the JSON", () => {
     const [asc, cash, , edd] = run.legs;
-    expect(asc).toMatchObject({ key: "ascensus", expected: 3125, clearBy: "2026-12-31", status: "matched", clearedOn: "2026-12-31", clearedAmount: 3125 });
+    expect(asc).toMatchObject({ key: "ascensus", expected: 30, clearBy: "2026-12-31", status: "matched", clearedOn: "2026-12-31", clearedAmount: 30 });
     expect(cash).toMatchObject({ status: "pending", clearedAmount: null, portal: "https://bank.example.com/" });
-    expect(edd).toMatchObject({ status: "mismatch", clearedAmount: 490.14, diff: -0.27 });
+    expect(edd).toMatchObject({ status: "mismatch", clearedAmount: 22, diff: -1 });
   });
   it("survives a malformed leg detail", () => {
     const g = [["Section", "Key", "Label", "Amount", "Due", "Status", "Detail"], ["leg", "eftps", "EFTPS", 100, "2027-01-15", "bogus", "{not json"]];
     expect(parsePayroll(g)!.legs[0]).toMatchObject({ status: "pending", clearedOn: "", portal: "", expected: 100 });
   });
   it("reads filing lines (amounts and text-only rows) and the meta rows", () => {
-    expect(run.filing.find((f) => f.key === "941.3")).toMatchObject({ amount: 586.5, due: "2027-02-01" });
+    expect(run.filing.find((f) => f.key === "941.3")).toMatchObject({ amount: 40, due: "2027-02-01" });
     expect(run.filing.find((f) => f.key === "de9c.wage_plan_code")).toMatchObject({ amount: null, detail: "S" });
     expect(run.fingerprint).toBe("a1b2c3d4e5f60718293a4b5c");
-    expect(JSON.parse(run.amountsJson)).toMatchObject({ gross: 12500, ca_pit: 327.91 });
+    expect(JSON.parse(run.amountsJson)).toMatchObject({ gross: 1000, ca_pit: 10 });
     expect(run.approval).toBe("none");
     expect(run.runBy).toBe("2026-12-22");
     expect(run.meta.map((m) => m.key)).toEqual(["deferral_room", "cum_gross_before"]);
@@ -82,7 +82,7 @@ describe("approvalRow", () => {
     const row = approvalRow("APPROVE", run, "Julie", now);
     expect(row).toEqual(["PAYROLL_RUN", "2026Q4", "a1b2c3d4e5f60718293a4b5c", run.amountsJson, "APPROVE", "Julie", "2026-12-20T09:00:00.000Z"]);
     expect(row).toHaveLength(7);
-    expect(JSON.parse(row[3])).toMatchObject({ gross: 12500, fed_pit: 586.5, ca_pit: 327.91, edd: 490.41, eftps: 2499 });
+    expect(JSON.parse(row[3])).toMatchObject({ gross: 1000, fed_pit: 40, ca_pit: 10, edd: 23, eftps: 193 });
   });
   it("REVOKE carries the fingerprint but no amounts", () => {
     expect(approvalRow("REVOKE", run, "Wade", now)).toEqual(["PAYROLL_RUN", "2026Q4", "a1b2c3d4e5f60718293a4b5c", "", "REVOKE", "Wade", "2026-12-20T09:00:00.000Z"]);
@@ -91,8 +91,8 @@ describe("approvalRow", () => {
 
 describe("copyAmount", () => {
   it("is the plain two-decimal number for a portal", () => {
-    expect(copyAmount(12500)).toBe("12500.00");
-    expect(copyAmount(586.5)).toBe("586.50");
+    expect(copyAmount(1000)).toBe("1000.00");
+    expect(copyAmount(14.5)).toBe("14.50");
     expect(copyAmount(0)).toBe("0.00");
   });
 });
