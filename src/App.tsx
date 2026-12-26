@@ -7,7 +7,7 @@ import { loadNameMap, makeLabeler, namesEnabled, namesForcedOff, NO_NAMES, saveN
 import { clientIdConfigured, getToken, signIn, signOut } from "./lib/auth.ts";
 import { demoActive, demoMatchesFor, demoOutbox, demoOutboxOn, demoTabsFor, demoUpcomingFor } from "./lib/demo.ts";
 import { buildModel } from "./lib/model.ts";
-import { dayStartRow, mileageSetRow, parseMileage, type MileageData } from "./lib/mileage.ts";
+import { homeFirstRow, parseMileage, type MileageData } from "./lib/mileage.ts";
 import { parseOutbox, sendRow, type MarkAction, type OutboxItem, type SendAction } from "./lib/outbox.ts";
 import { matchesWaiting, NO_FILTER, parseMatches, type ArItem, type Decision, type Match, type MatchChoice, type Tx, type TxFilter } from "./lib/parse.ts";
 import { parseOnboarding, type OnboardingRow } from "./lib/onboarding.ts";
@@ -192,19 +192,11 @@ export function App() {
     setMatchAnswers((a) => new Map(a).set(m.id, choice));
   };
 
-  // A mileage setting edit: one appended App Mileage Set row (latest per Code+After+Weekday wins). The screen shows the saved
-  // value at once through the field's own state; Python republishes App Mileage within the hour. Demo writes nothing.
-  const writeMileage = async (row: string[]) => {
-    try { if (!demo) await reader.appendMileageSet(row); }
+  // "Went home first": one appended App Mileage Set row; the script recounts that day within the hour. Demo writes nothing.
+  const saveHomeFirst = async (key: string, on: boolean) => {
+    if (!who) return;
+    try { if (!demo) await reader.appendMileageSet(homeFirstRow(key, on, who)); }
     catch (e) { if (e instanceof AuthExpiredError) { setSignedIn(false); setTabs(null); } throw e; }
-  };
-  const saveMileage = async (code: string, after: string, miles: number, weekday: string) => {
-    if (!who) return;
-    await writeMileage(mileageSetRow(code, after, miles, weekday, who));
-  };
-  const saveDayStart = async (weekday: string, place: string) => {
-    if (!who) return;
-    await writeMileage(dayStartRow(weekday, place, who));
   };
 
   // Payroll run approve or revoke: one appended row on App Approvals. The app pays and files nothing.
@@ -301,8 +293,7 @@ export function App() {
             matches={matches} matchAnswers={matchAnswers} latest={model.latest} onMatchAnswer={answerMatch} />
         )}
         {screen === "mileage" && (
-          <MileageScreen data={mileage} start={MILEAGE_FROM} onSet={saveMileage} onDayStart={saveDayStart}
-            knownCodes={[...new Set((upcoming ?? []).filter((r) => r.code && r.billing !== "monthly").map((r) => r.code))]} />
+          <MileageScreen data={mileage} start={MILEAGE_FROM} onHomeFirst={saveHomeFirst} />
         )}
       </main>
       <nav>
