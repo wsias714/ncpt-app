@@ -133,6 +133,8 @@ describe("writing an ignore", () => {
   it("IGNORE needs a note; a chart code does not", () => {
     expect(decisionProblem("", "")).toBe("Choose an account");
     expect(decisionProblem("IGNORE", "  ")).toBe("Say why it is ignored");
+    expect(decisionProblem("NEW:  ", "")).toBe("Name the new category");
+    expect(decisionProblem("NEW:Workout equipment", "")).toBe("");
     expect(decisionProblem("IGNORE", "moved between own accounts")).toBe("");
     expect(decisionProblem("7000", "")).toBe("");
   });

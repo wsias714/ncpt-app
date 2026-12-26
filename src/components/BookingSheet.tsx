@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLabel } from "./NamesContext.tsx";
-import { accountPickerOrder, decisionProblem, IGNORE, isPending, money, rejection, type Account, type Decision, type Tx } from "../lib/parse.ts";
+import { accountPickerOrder, decisionProblem, IGNORE, isPending, money, NEW_PREFIX, newCategoryName, rejection, type Account, type Decision, type Tx } from "../lib/parse.ts";
 
 interface Props {
   tx: Tx;
@@ -16,6 +16,7 @@ export function BookingSheet({ tx, accounts, latest, onSave, onClose }: Props) {
   const [account, setAccount] = useState(start.toUpperCase() === IGNORE ? IGNORE : start);
   const [note, setNote] = useState("");
   const ignoring = account === IGNORE;
+  const adding = account.startsWith(NEW_PREFIX);
   const problem = decisionProblem(account, note);
   const latestMap = new Map(latest ? [[tx.entry, latest]] : []);
   const rejected = rejection(tx, latestMap);
@@ -45,15 +46,16 @@ export function BookingSheet({ tx, accounts, latest, onSave, onClose }: Props) {
           </div>
           <div className="right"><strong className={tx.amount < 0 ? "" : "pos"}>{money(tx.amount)}</strong></div>
         </div>
-        <p className="sub">Now: {tx.code ? tx.category : "not booked"}{pending && latest ? ` - pending ${latest.account.toUpperCase() === IGNORE ? "ignore" : accounts.find((a) => a.code === latest.account)?.name ?? "change"}` : ""}</p>
+        <p className="sub">Now: {tx.code ? tx.category : "not booked"}{pending && latest ? ` - pending ${latest.account.toUpperCase() === IGNORE ? "ignore" : accounts.find((a) => a.code === latest.account)?.name ?? newCategoryName(latest.account) ?? "change"}` : ""}</p>
         {rejected && <p className="warn small">The last change was not applied: {rejected}.</p>}
         {tx.locked ? (
           <p className="warn">Closed month: ask Wade to unlock.</p>
         ) : (
           <>
             <label className="field">Book to
-              <select value={account} onChange={(e) => setAccount(e.target.value)}>
+              <select value={adding ? NEW_PREFIX : account} onChange={(e) => setAccount(e.target.value)}>
                 <option value="">Choose an account</option>
+                <option value={NEW_PREFIX}>+ New expense category</option>
                 <optgroup label="Keep out of the books">
                   <option value={IGNORE}>Ignore this line</option>
                 </optgroup>
@@ -64,6 +66,11 @@ export function BookingSheet({ tx, accounts, latest, onSave, onClose }: Props) {
                 ))}
               </select>
             </label>
+            {adding && (
+              <label className="field">New category name
+                <input value={account.slice(NEW_PREFIX.length)} onChange={(e) => setAccount(NEW_PREFIX + e.target.value)} maxLength={40} placeholder="Example: Office furniture" />
+              </label>
+            )}
             <label className="field">{ignoring ? "Why ignore it? (required)" : "Note (optional)"}
               <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} aria-required={ignoring} />
             </label>

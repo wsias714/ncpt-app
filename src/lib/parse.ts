@@ -170,9 +170,15 @@ export function rejection(tx: Tx, latest: Map<string, Decision>): string {
   return d.status.replace(/^rejected:?\s*/i, "") || "rejected";
 }
 
+/** "+ New category" books to "NEW:<name>"; the books make the category at the next publish. */
+export const NEW_PREFIX = "NEW:";
+export const newCategoryName = (account: string): string | null =>
+  account.startsWith(NEW_PREFIX) ? account.slice(NEW_PREFIX.length).trim() : null;
+
 /** A row for App Decisions: a chart code (re-book) or IGNORE. Returns why it cannot be saved, or "". */
 export function decisionProblem(account: string, note: string): string {
   if (!account) return "Choose an account";
+  if (newCategoryName(account) === "") return "Name the new category";
   if (account.toUpperCase() === IGNORE && !note.trim()) return "Say why it is ignored";
   return "";
 }
@@ -188,7 +194,7 @@ export function txChip(tx: Tx, latest: Map<string, Decision>, accountNames: Map<
   if (rej) return { text: `not applied: ${rej}`, kind: "rejected" };
   if (isPending(tx, latest)) {
     const acct = latest.get(tx.entry)?.account ?? "";
-    return { text: `pending: ${acct.toUpperCase() === IGNORE ? "ignore" : accountNames.get(acct) ?? "new category"}`, kind: "pend" };
+    return { text: `pending: ${acct.toUpperCase() === IGNORE ? "ignore" : accountNames.get(acct) ?? newCategoryName(acct) ?? "new category"}`, kind: "pend" };
   }
   if (isIgnored(tx)) return { text: /^ignored/i.test(tx.category) ? tx.category : "Ignored", kind: "ignored" };
   return tx.code ? { text: tx.category, kind: "" } : { text: "Needs booking", kind: "review" };
