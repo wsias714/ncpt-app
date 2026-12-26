@@ -5,6 +5,8 @@ import { startFeedback } from "./feedback.ts";
 import { NamesContext } from "./components/NamesContext.tsx";
 import { loadNameMap, makeLabeler, namesEnabled, namesForcedOff, NO_NAMES, saveNamesPref, savedNamesPref, type NameMap } from "./lib/names.ts";
 import { clientIdConfigured, getToken, signIn, signOut } from "./lib/auth.ts";
+import type { Deadline } from "./lib/deadlines.ts";
+import { checkOffRow, type CheckOff } from "./lib/filings.ts";
 import { demoActive, demoMatchesFor, demoOutbox, demoOutboxOn, demoTabsFor, demoUpcomingFor } from "./lib/demo.ts";
 import { buildModel } from "./lib/model.ts";
 import { homeFirstRow, parseMileage, type MileageData } from "./lib/mileage.ts";
@@ -251,6 +253,12 @@ export function App() {
     );
   }
 
+  // Recorded this session: shows as done at once, before the next publish drops it.
+  const deadlines = model.deadlines.map((d) => (filed.has(d.id + "|" + d.period) ? { ...d, state: "done" as const } : d));
+  const checkOff = async (d: Deadline, mark: CheckOff, note: string) => {
+    await recordFilings([checkOffRow(d, mark, note, who, pacificToday())], [d.id + "|" + d.period]);
+  };
+
   const go = (s: Screen) => { setScreen(s); window.scrollTo(0, 0); };
   const goTx = (reviewOnly: boolean) => { setFilter({ ...NO_FILTER, reviewOnly }); go("tx"); };
   const filterByCode = (code: string) => { setFilter({ ...NO_FILTER, code }); go("tx"); };
@@ -270,11 +278,11 @@ export function App() {
       </header>
       {error && <p className="warn pad">{error}</p>}
       <main className="content">
-        {screen === "today" && <TodayScreen m={model} openTx={setBooking} goUnpaid={() => go("ar")} goTransactions={goTx} goReports={() => go("reports")} goDeadlines={() => go("deadlines")} goPayroll={() => go("payroll")} matchCount={matches ? matchesWaiting(matches, matchAnswers, model.latest) : 0} onboarding={onboarding ?? []} visits={upcoming} upToday={pacificToday()} goInvoices={() => go("ar")} />}
+        {screen === "today" && <TodayScreen m={{ ...model, deadlines }} openTx={setBooking} goUnpaid={() => go("ar")} goTransactions={goTx} goReports={() => go("reports")} goDeadlines={() => go("deadlines")} goPayroll={() => go("payroll")} matchCount={matches ? matchesWaiting(matches, matchAnswers, model.latest) : 0} onboarding={onboarding ?? []} visits={upcoming} upToday={pacificToday()} goInvoices={() => go("ar")} />}
         {screen === "tx" && <TransactionsScreen m={model} filter={filter} setFilter={setFilter} openTx={setBooking} />}
         {screen === "clients" && <ClientsScreen m={model} />}
         {screen === "deadlines" && (
-          <DeadlinesScreen rows={model.deadlines} kits={model.kits} payroll={model.payroll}
+          <DeadlinesScreen rows={deadlines} kits={model.kits} payroll={model.payroll} onCheckOff={checkOff}
             openKit={(k) => { setKitSel(k); go("kits"); }} openKits={() => { setKitSel(null); go("kits"); }} openPayroll={() => go("payroll")} />
         )}
         {screen === "payroll" && <PayrollScreen run={model.payroll} recorded={approvalSent} onAct={actOnPayroll} />}

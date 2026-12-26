@@ -1,7 +1,7 @@
 // "Filed" record: after Julie or Wade files something at a portal, the app appends one row to `App Filings`
 // (Id and Period must match the App Deadlines row exactly). The app files nothing; this only records it so
 // the deadline turns done at the next publish.
-import { parseDate } from "./deadlines.ts";
+import { parseDate, type Deadline } from "./deadlines.ts";
 import { toNumber } from "./parse.ts";
 import type { Who } from "./who.ts";
 
@@ -23,6 +23,22 @@ export function validateFiling(i: FilingInput): string[] {
   const amt = i.amount.trim();
   if (amt && toNumber(amt) === null) out.push("The amount must be a number (leave it blank if there is none).");
   return out;
+}
+
+// Check off (the Due screen): the same App Filings row with no confirmation number; Method says which mark it was.
+export type CheckOff = "Done" | "Not needed";
+
+// Their confirmation number has to reach the payroll tracker (PAYROLL_FLAG in ncpt_books/filings.py): kit only.
+const TRACKER_IDS = new Set(["F1", "F2", "C1", "C2", "C3"]);
+
+/** Which rows get the Done / Not needed buttons. A tax filing or payment with a kit is recorded there instead. */
+export function canCheckOff(d: Deadline, hasKit: boolean): boolean {
+  if (!d.due || !d.period || d.state === "done" || d.state === "exempt" || TRACKER_IDS.has(d.id)) return false;
+  return !(hasKit && (d.kind === "filing" || d.kind === "payment"));
+}
+
+export function checkOffRow(d: Deadline, mark: CheckOff, note: string, who: Who, today: string, now: Date = new Date()): string[] {
+  return filingRow({ id: d.id, period: d.period, confirmation: "", amount: "", filedOn: today, method: mark, note }, who, now);
 }
 
 /** [Id, Period, Confirmation, Amount, Filed on, Method, Who, When, Note]. Amount is normalized to two decimals. */
