@@ -23,7 +23,8 @@ export function parseMileage(grid: Grid | null | undefined): MileageData {
   for (const r of grid.slice(1)) {
     if (!Array.isArray(r)) continue;
     const key = at(r, "Key"), code = at(r, "Code");
-    if (at(r, "Kind") !== "visit" || !CODE_RE.test(code) || !key) continue;
+    // "unlinked": a filed visit whose client is not set up in the books; it was still driven
+    if (at(r, "Kind") !== "visit" || !(code === "unlinked" || CODE_RE.test(code)) || !key) continue;
     out.visits.set(key, {
       key, code, date: at(r, "Date"), time: at(r, "Time"), miles: toNumber(at(r, "Miles")), missing: at(r, "Missing"),
       homeFirst: at(r, "Home first") === "yes", canGoHome: at(r, "Can go home") === "yes",
