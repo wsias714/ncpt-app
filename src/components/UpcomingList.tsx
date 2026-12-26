@@ -2,14 +2,15 @@ import { useState } from "react";
 import { mileageNote, type MileageVisit } from "../lib/mileage.ts";
 import { money } from "../lib/parse.ts";
 import {
-  billingLabel, blockedReason, canCreate, confirmText, isMonthly, missingNote, soFar, timeRange, todoList, unlinkedLine,
+  billingLabel, blockedReason, canCreate, confirmText, isMonthly, missingNote, noteMissing, soFar, timeRange, todoList, unlinkedLine,
   type UpcomingRow, type UpState,
 } from "../lib/upcoming.ts";
 import { ConfirmSheet } from "./ConfirmSheet.tsx";
+import { VisitNotes } from "./VisitNotes.tsx";
 import { useLabel } from "./NamesContext.tsx";
 
 const STATE_WORD: Record<UpState, string> = {
-  UPCOMING: "upcoming", READY: "ready", WAVE: "Wave", DRAFTED: "drafted", SENT: "sent", ISSUED: "issued", PAID: "paid", UNLINKED: "",
+  UPCOMING: "upcoming", READY: "ready to bill", WAVE: "Wave", DRAFTED: "drafted", SENT: "sent", ISSUED: "issued", PAID: "paid", UNLINKED: "",
 };
 const STATE_CLASS: Record<UpState, string> = {
   UPCOMING: "", READY: "ready", WAVE: "", DRAFTED: "month", SENT: "later", ISSUED: "later", PAID: "done", UNLINKED: "",
@@ -22,22 +23,26 @@ function Item({ r, requested, onCreate, mileage }: { r: UpcomingRow; requested: 
   const label = useLabel();
   const wave = r.state === "WAVE";
   const reason = blockedReason(r);
+  const unnoted = r.state === "READY" && r.visitNotes.some(noteMissing);   // still billable, but not offered as ready
   const when = isMonthly(r) ? soFar(r) : timeRange(r.start, r.end);
   // The script's note repeats the "so far" figures for a month; show only what it adds after the "ready" part.
-  const note = isMonthly(r) ? r.note.replace(/^.*?ready [\d/]+;?\s*/i, "") : r.note;
+  const scriptNote = isMonthly(r) ? r.note.replace(/^.*?ready [\d/]+;?\s*/i, "") : r.note;
+  // the per-visit lines below say the same thing better
+  const note = r.visitNotes.length ? scriptNote.split("; ").filter((p) => !/no visit note yet|without a visit note/i.test(p)).join("; ") : scriptNote;
   return (
     <li className={"todo" + (wave ? " muted" : "")}>
       <div className="row">
         <div className="grow">
           <strong>{label(r.code)}</strong>
           <div className="sub">{when}{when ? " - " : ""}{billingLabel(r.billing)}</div>
-          {note && !wave && <div className={"sub" + (missingNote(r) ? " amber" : "")}>{note}</div>}
+          {note && !wave && <div className={"sub" + (!r.visitNotes.length && missingNote(r) ? " amber" : "")}>{note}</div>}
         </div>
         <div className="right">
           <div className="amt">{r.amount === null ? "" : money(r.amount)}</div>
-          {STATE_WORD[r.state] && <span className={"dchip " + STATE_CLASS[r.state]}>{STATE_WORD[r.state]}</span>}
+          {STATE_WORD[r.state] && <span className={"dchip " + (unnoted ? "month" : STATE_CLASS[r.state])}>{unnoted ? "note missing" : STATE_WORD[r.state]}</span>}
         </div>
       </div>
+      <VisitNotes notes={r.visitNotes} code={r.code} monthly={isMonthly(r)} />
       {wave ? (
         <div className="sub">Bill in Wave (before the app's start date).</div>
       ) : requested ? (
@@ -46,8 +51,9 @@ function Item({ r, requested, onCreate, mileage }: { r: UpcomingRow; requested: 
           : "the preview appears under Ready to send in about a minute, tap Refresh."}</p>
       ) : r.state === "READY" || r.state === "UPCOMING" ? (
         <div className="todoact">
-          <button className="btn sm" disabled={!canCreate(r)} onClick={() => onCreate(r)}>Create invoice</button>
-          {reason && <span className="sub">{reason}</span>}
+          {canCreate(r)
+            ? <button className={"btn sm" + (unnoted ? " outline" : "")} onClick={() => onCreate(r)}>Create invoice</button>
+            : reason && <span className="sub">{reason[0].toUpperCase() + reason.slice(1)}</span>}
           {mileageNote(mileage) && <span className={"sub" + (mileage?.miles === null ? " amber" : "")}>{mileageNote(mileage)}</span>}
         </div>
       ) : (

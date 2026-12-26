@@ -107,6 +107,7 @@ nav button.on { color: var(--accent); font-weight: 600; }
 .mailbody { white-space: pre-wrap; font: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin: 0 0 12px; }
 .btnrow { display: flex; gap: 8px; } .btnrow .btn { flex: 1; }
 .btn.alt { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+.btn.outline { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
 .ok { color: var(--accent); }
 .list .mail { padding: 12px; }
 .mail .btn.big, .mail > .btn { width: 100%; }
@@ -181,3 +182,12 @@ nav button .short { display: none; }
 .matchcard .btnrow { margin-top: 10px; }
 .matchcard .ok { margin: 10px 0 0; }
 .matchwait { display: block; width: 100%; text-align: left; font: inherit; color: var(--accent); background: none; border: 0; padding: 6px 0; }
+
+/* Visit note check on an invoice card */
+.visits { list-style: none; margin: 6px 0 0; padding: 0; font-size: .85rem; }
+.visits .visit { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; min-height: 32px; }
+.visits .mark { width: 1.1em; text-align: center; font-weight: 700; color: var(--muted); }
+.visits .ok .mark { color: var(--accent); }
+.visits .warn, .visits .warn .mark { color: var(--amber); }
+.visits a { flex: 0 0 auto; padding: 8px 0 8px 8px; font-weight: 600; color: var(--accent); }
+.visitfold { font-size: .85rem; margin-top: 4px; } .visitfold summary { cursor: pointer; padding: 8px 0; font-weight: 600; }

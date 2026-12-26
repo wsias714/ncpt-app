@@ -3,7 +3,7 @@ import golden from "./upcoming.golden.json";
 import { demoUpcoming } from "./demo.ts";
 import {
   addDays, blockedReason, canCreate, confirmText, dayShort, missingNote, pacificToday, parseUpcoming, soFar, timeRange, todoList,
-  unlinkedLine, UPCOMING_HEAD, UP_STATES, type UpcomingRow,
+  noteCheck, noteLink, unlinkedLine, UPCOMING_HEAD, UP_STATES, type UpcomingRow,
 } from "./upcoming.ts";
 
 // upcoming.golden.json is the App Upcoming grid the Apps Script test writes (CFO ncpt_books/apps-script/upcoming.golden.json),
@@ -56,7 +56,7 @@ describe("contract with the App Upcoming tab", () => {
 const row = (p: Partial<UpcomingRow>): UpcomingRow => ({
   key: "V-1", code: "Customer A", billing: "per_visit", start: "2030-03-12T09:00-08:00", end: "2030-03-12T10:30-08:00",
   hours: 1.5, visits: 1, amount: 200, invoiceDate: "2030-03-12", readyAt: "2030-03-12T10:30-08:00", state: "READY", number: "", note: "",
-  fingerprint: "fp", published: "", ...p,
+  fingerprint: "fp", published: "", visitNotes: [], ...p,
 });
 
 describe("parseUpcoming", () => {
@@ -156,5 +156,26 @@ describe("demo App Upcoming", () => {
   it("covers every State with made-up codes", () => {
     expect(new Set(rows.map((r) => r.state))).toEqual(new Set(UP_STATES));
     expect(JSON.stringify(demoUpcoming("2030-03-15"))).not.toMatch(/@/);
+  });
+});
+
+describe("visit note check", () => {
+  const cell = (o: object) => parseUpcoming([[...UPCOMING_HEAD],
+    ["k", "Customer A", "per_visit", "2026-11-17T09:00-08:00", "", "1", "1", "200", "2026-11-17", "", "READY", "", "", "fp", "", JSON.stringify([o])]])[0]!.visitNotes[0]!;
+  const base = { d: "2027-02-17", c: "Customer A", o: 1, n: 1, id: "abcdefgh123", f: "BP,HR,O2,Subjective,Assessment", a: 1 };
+  it("is complete with every field and links to Drive", () => {
+    expect(noteCheck(cell(base))).toEqual({ tone: "ok", text: "Note complete \u00b7 address \u2713" });
+    expect(noteLink(cell(base))).toBe("https://drive.google.com/file/d/abcdefgh123/view");
+  });
+  it("warns on nothing typed, a blank assessment, no note and no address", () => {
+    expect(noteCheck(cell({ ...base, f: "none" })).text).toBe("Note filed with nothing typed \u00b7 address \u2713");
+    expect(noteCheck(cell({ ...base, f: "BP,HR,O2,Subjective" }))).toEqual({ tone: "warn", text: "Note filed, blank: Assessment \u00b7 address \u2713" });
+    expect(noteCheck(cell({ ...base, f: "BP,HR,Subjective,Assessment" })).tone).toBe("wait");
+    expect(noteCheck(cell({ ...base, n: 0, id: "", f: "", a: 0 }))).toEqual({ tone: "warn", text: "No note yet \u00b7 no address on calendar" });
+  });
+  it("says only Note filed for notes from before fields were recorded, and drops a bad id", () => {
+    expect(noteCheck(cell({ ...base, d: "2026-12-07", a: 0 })).text).toBe("Note complete");
+    expect(noteCheck(cell({ ...base, f: "" })).text).toBe("Note filed, fields not checked \u00b7 address \u2713");
+    expect(noteLink(cell({ ...base, id: "../x" }))).toBe("");
   });
 });

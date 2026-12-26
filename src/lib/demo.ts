@@ -56,9 +56,16 @@ export function demoUpcoming(today: string): Grid {
   const pub = new Date().toISOString();
   const month = today.slice(0, 7);
   const monthEnd = addDays(addDays(month + "-01", 32).slice(0, 7) + "-01", -1);
+  // made-up note checks: past visits filed (one with a blank vital, one missing), today's and later ones not yet
+  const visit = (code: string, date: string, f = "BP,HR,O2,Subjective,Assessment", a = 1) => {
+    const over = date < today ? 1 : 0;
+    return { d: date, c: code, o: over, n: over && f ? 1 : 0, id: over && f ? "demo-note-doc" : "", f: over ? f : "", a };
+  };
+  const one = (code: string, s: string) =>
+    JSON.stringify([visit(code, s.slice(0, 10), code === "Customer A" ? "" : "BP,HR,Subjective,Assessment", code === "Customer E" ? 0 : 1)]);
   const row = (key: string, code: string, billing: string, s: string, e: string, hours: string, visits: string, amount: string,
-    state: string, number = "", note = "", fp = "fp-" + key) =>
-    [key, code, billing, s, e, hours, visits, amount, s.slice(0, 10), e, state, number, note, fp, pub];
+    state: string, number = "", note = "", fp = "fp-" + key, notes = one(code, s)) =>
+    [key, code, billing, s, e, hours, visits, amount, s.slice(0, 10), e, state, number, note, fp, pub, notes];
   return [
     [...UPCOMING_HEAD],
     row("V-demo-1", "Customer A", "per_visit", t(-1, "09:00"), t(-1, "10:30"), "1.5", "1", "300.00", "READY", "", "No visit note yet"),
@@ -73,8 +80,8 @@ export function demoUpcoming(today: string): Grid {
     row("V-demo-10", "Customer A", "per_visit", t(9, "09:00"), t(9, "10:00"), "1", "1", "200.00", "UPCOMING"),
     [`M-${month}-CustomerB`, "Customer B", "monthly", `${month}-02T09:00-08:00`, `${monthEnd}T10:30-08:00`, "4.5", "3", "1012.50", `${month}-01`,
       `${monthEnd}T10:30-08:00`, "UPCOMING", "", `3 of 5 visits, 4.5 h, $1,012.50 so far, ready ${Number(monthEnd.slice(5, 7))}/${Number(monthEnd.slice(8))}; 2 without a visit note yet`,
-      "fp-monthly-b", pub],
-    ["UNLINKED", "", "", "", "", "", "2", "", "", "", "UNLINKED", "", "2 calendar event(s) in the window matched no customer", "", pub],
+      "fp-monthly-b", pub, JSON.stringify([visit("Customer B", d(-8)), visit("Customer J", d(-8), "Subjective,Assessment"), visit("Customer B", d(-5), "none"), visit("Customer B", d(-1), "")])],
+    ["UNLINKED", "", "", "", "", "", "2", "", "", "", "UNLINKED", "", "2 calendar event(s) in the window matched no customer", "", pub, ""],
   ];
 }
 

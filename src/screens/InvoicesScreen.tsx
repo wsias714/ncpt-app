@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useLabel } from "../components/NamesContext.tsx";
 import { UpcomingList } from "../components/UpcomingList.tsx";
+import { VisitNotes } from "../components/VisitNotes.tsx";
+import { isMonthly } from "../lib/upcoming.ts";
 import { ConfirmSheet } from "../components/ConfirmSheet.tsx";
 import { AwaitingOk, type MatchAnswers } from "../components/MatchCards.tsx";
 import type { MileageVisit } from "../lib/mileage.ts";
@@ -33,7 +35,7 @@ interface Props {
   onMatchAnswer?: (m: Match, choice: MatchChoice) => Promise<void>;
 }
 
-function Preview({ i, requested, onSend, onCancel, onCloseOut }: { i: OutboxItem; requested?: OutboxRequest; onSend: Props["onSend"]; onCancel: Props["onCancel"]; onCloseOut: Props["onCloseOut"] }) {
+function Preview({ i, visit, requested, onSend, onCancel, onCloseOut }: { i: OutboxItem; visit?: UpcomingRow; requested?: OutboxRequest; onSend: Props["onSend"]; onCancel: Props["onCancel"]; onCloseOut: Props["onCloseOut"] }) {
   const label = useLabel();
   const [confirm, setConfirm] = useState(false);
   const [err, setErr] = useState("");
@@ -52,6 +54,9 @@ function Preview({ i, requested, onSend, onCancel, onCloseOut }: { i: OutboxItem
         <div className="right"><strong>{money(i.total)}</strong></div>
       </div>
       {i.lines && <div className="sub">{i.lines}</div>}
+      {visit && visit.visitNotes.length
+        ? <VisitNotes notes={visit.visitNotes} code={i.code} monthly={isMonthly(visit)} />
+        : <div className="sub">No visit check for this invoice.</div>}
       <dl className="mailhead">
         <dt>To</dt><dd>{i.to || <span className="warn">no recipient on the draft</span>}</dd>
         {i.cc && <><dt>Cc</dt><dd>{i.cc}</dd></>}
@@ -94,8 +99,9 @@ function Preview({ i, requested, onSend, onCancel, onCloseOut }: { i: OutboxItem
   );
 }
 
-// Top to bottom: Awaiting your OK (proposed deposit matches, App Matches), To do (App Upcoming), Ready to send (App Outbox previews, names on only), Needs attention (drafts
-// with no email), Awaiting payment, Recently paid. Everything except the previews works with names off.
+// Top to bottom, in the order the work happens: To do (App Upcoming, the visits), Ready to send (App Outbox previews, names on
+// only), Needs attention (drafts with no email), Awaiting your OK (proposed deposit matches, App Matches), Awaiting payment,
+// Recently paid. Everything except the previews works with names off.
 export function InvoicesScreen(p: Props) {
   const { items, today, outbox, outboxNote, requested, onSend, onCancel, onCloseOut } = p;
   const label = useLabel();
@@ -105,9 +111,8 @@ export function InvoicesScreen(p: Props) {
   return (
     <section>
       <h2>Invoices</h2>
-      {p.onMatchAnswer && <AwaitingOk matches={p.matches ?? null} answers={p.matchAnswers ?? new Map()} latest={p.latest ?? new Map()} onAnswer={p.onMatchAnswer} />}
       <UpcomingList rows={p.upcoming} today={p.upToday} requested={p.requestedVisits} onCreate={p.onDraftVisit} mileage={p.mileage} />
-      {p.goMileage && <p className="sub">Creating an invoice also confirms the visit's mileage. <button className="btn sm alt" onClick={p.goMileage}>Edit mileage per patient</button></p>}
+      {p.goMileage && <p className="sub">Mileage counts from filed visit notes. <button className="link" onClick={p.goMileage}>Mileage by day</button></p>}
 
       <h3>Ready to send <span className="muted">{outbox === null ? st.readyToSend.length : ready.length}</span></h3>
       {outbox === null ? (
@@ -116,7 +121,7 @@ export function InvoicesScreen(p: Props) {
         <>
           {ready.length === 0 && <p className="muted">Nothing waiting. Tap Create invoice above once a visit is over.</p>}
           <ul className="list">
-            {ready.map((i) => <Preview key={i.number} i={i} requested={requested.get(i.number)} onSend={onSend} onCancel={onCancel} onCloseOut={onCloseOut} />)}
+            {ready.map((i) => <Preview key={i.number} i={i} visit={p.upcoming?.find((r) => r.number === i.number)} requested={requested.get(i.number)} onSend={onSend} onCancel={onCancel} onCloseOut={onCloseOut} />)}
           </ul>
           {sent.length > 0 && (
             <>
@@ -135,6 +140,7 @@ export function InvoicesScreen(p: Props) {
       )}
 
       <NeedsAttention items={st.needsAttention} marked={p.marked} onMark={p.onMark} />
+      {p.onMatchAnswer && <AwaitingOk matches={p.matches ?? null} answers={p.matchAnswers ?? new Map()} latest={p.latest ?? new Map()} onAnswer={p.onMatchAnswer} />}
       <AwaitingPayment st={st} today={today} />
       <RecentlyPaid st={st} />
     </section>

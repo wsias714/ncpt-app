@@ -7,12 +7,73 @@ import { text, toNumber, type Grid } from "./parse.ts";
 
 export const UPCOMING_TAB = "App Upcoming";
 export const UPCOMING_HEAD = ["Key", "Code", "Billing", "Start", "End", "Hours", "Visits", "Amount", "Invoice date", "Ready at",
-  "State", "Number", "Note", "Fingerprint", "Published"] as const;
+  "State", "Number", "Note", "Fingerprint", "Published", "Visit notes"] as const;
 
 export const UP_STATES = ["UPCOMING", "READY", "WAVE", "DRAFTED", "SENT", "ISSUED", "PAID", "UNLINKED"] as const;
 export type UpState = (typeof UP_STATES)[number];
 
+/** One visit on a card (and a partner's in the same slot): is its note filed and typed, is the address on the calendar. */
+export interface VisitNote {
+  date: string; code: string; over: boolean; filed: boolean;
+  docId: string; // Drive file id of the filed note, "" when none
+  blank: string[] | null; // fields left blank on the task; null when the script did not record them (older notes)
+  address: boolean;
+}
+
+export const NOTE_FIELDS = ["BP", "HR", "O2", "Subjective", "Assessment"] as const;
+
+function parseNotes(cell: string): VisitNote[] {
+  if (!cell) return [];
+  let raw: unknown;
+  try { raw = JSON.parse(cell); } catch { return []; }
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((x: Record<string, unknown>) => {
+    const code = text(x?.c), date = text(x?.d), id = text(x?.id), f = text(x?.f);
+    if (!CODE_RE.test(code) && code !== "test") return [];
+    const typed = f.split(",");
+    return [{
+      date, code, over: x.o === 1, filed: x.n === 1, address: x.a === 1,
+      docId: /^[\w-]{8,}$/.test(id) ? id : "",
+      blank: f ? NOTE_FIELDS.filter((n) => !typed.includes(n)) : null,
+    }];
+  });
+}
+
+/** Opens in the Drive app on a phone. */
+export const noteLink = (v: VisitNote): string => (v.docId ? `https://drive.google.com/file/d/${v.docId}/view` : "");
+
+export interface NoteCheck { tone: "ok" | "warn" | "wait"; text: string }
+
+/** Billing before this is fixed means billing without a real note: nothing filed for a visit that is over, or filed blank. */
+export const noteMissing = (v: VisitNote): boolean => v.over && (!v.filed || v.blank?.length === NOTE_FIELDS.length);
+
+/** The address feeds mileage from 2027: a coming visit needs it, and so does any visit from then on. 2026's past visits don't. */
+const addressMissing = (v: VisitNote): boolean => !v.address && (!v.over || v.date >= "2027-01-01");
+
+/** Nothing to say yet: a coming visit with its address on the calendar. */
+export const noteQuiet = (v: VisitNote): boolean => !v.over && !v.filed && v.address;
+
+/** One line per visit: the note, then the calendar address. Green only when both are complete and were actually checked. */
+export function noteCheck(v: VisitNote): NoteCheck {
+  const b = v.blank ?? [];
+  let tone: NoteCheck["tone"] = "ok";
+  let note: string;
+  if (!v.filed) { note = v.over ? "No note yet" : ""; if (v.over) tone = "warn"; }
+  else if (b.length === NOTE_FIELDS.length) { note = "Note filed with nothing typed"; tone = "warn"; }
+  else if (b.includes("Subjective") || b.includes("Assessment")) { note = `Note filed, blank: ${b.join(", ")}`; tone = "warn"; }
+  else if (b.length) { note = `Note filed, blank: ${b.join(", ")}`; tone = "wait"; }
+  else if (v.blank === null) { note = "Note filed, fields not checked"; tone = "wait"; }
+  else note = "Note complete";
+  if (addressMissing(v)) tone = "warn";
+  else if (!v.filed && !v.over) tone = "wait";
+  const address = v.address ? "address \u2713" : addressMissing(v) ? "no address on calendar" : "";
+  const joined = [note, address].filter(Boolean).join(" \u00b7 ");
+  const text = joined[0] ? joined[0].toUpperCase() + joined.slice(1) : "";
+  return { tone, text };
+}
+
 export interface UpcomingRow {
+  visitNotes: VisitNote[];
   key: string; code: string; billing: string;
   start: string; end: string; // Pacific, with offset
   hours: number | null; visits: number | null; amount: number | null;
@@ -38,7 +99,7 @@ export function parseUpcoming(grid: Grid): UpcomingRow[] {
       start: at(r, "Start"), end: at(r, "End"),
       hours: toNumber(at(r, "Hours")), visits: toNumber(at(r, "Visits")), amount: toNumber(at(r, "Amount")),
       invoiceDate: at(r, "Invoice date").slice(0, 10), readyAt: at(r, "Ready at"), state, number: at(r, "Number"),
-      note: at(r, "Note"), fingerprint: at(r, "Fingerprint"), published: at(r, "Published"),
+      note: at(r, "Note"), fingerprint: at(r, "Fingerprint"), published: at(r, "Published"), visitNotes: parseNotes(at(r, "Visit notes")),
     });
   }
   return out;

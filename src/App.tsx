@@ -270,7 +270,7 @@ export function App() {
       </header>
       {error && <p className="warn pad">{error}</p>}
       <main className="content">
-        {screen === "today" && <TodayScreen m={model} openTx={setBooking} goUnpaid={() => go("ar")} goTransactions={goTx} goReports={() => go("reports")} goDeadlines={() => go("deadlines")} goPayroll={() => go("payroll")} matchCount={matches ? matchesWaiting(matches, matchAnswers, model.latest) : 0} onboarding={onboarding ?? []} />}
+        {screen === "today" && <TodayScreen m={model} openTx={setBooking} goUnpaid={() => go("ar")} goTransactions={goTx} goReports={() => go("reports")} goDeadlines={() => go("deadlines")} goPayroll={() => go("payroll")} matchCount={matches ? matchesWaiting(matches, matchAnswers, model.latest) : 0} onboarding={onboarding ?? []} visits={upcoming} upToday={pacificToday()} goInvoices={() => go("ar")} />}
         {screen === "tx" && <TransactionsScreen m={model} filter={filter} setFilter={setFilter} openTx={setBooking} />}
         {screen === "clients" && <ClientsScreen m={model} />}
         {screen === "deadlines" && (

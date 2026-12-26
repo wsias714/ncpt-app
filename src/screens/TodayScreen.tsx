@@ -6,9 +6,11 @@ import { band, dayLabel, daysLabel, nextDeadline } from "../lib/deadlines.ts";
 import type { Model } from "../lib/model.ts";
 import { onboardingLine, type OnboardingRow } from "../lib/onboarding.ts";
 import { useLabel } from "../components/NamesContext.tsx";
+import { VisitNotes } from "../components/VisitNotes.tsx";
+import { todoList, type UpcomingRow } from "../lib/upcoming.ts";
 import { invoiceStats, money, needsBooking, payrollSwingNote, periodWindow, profitPoints, recentTransactions, totals, wagesTotal, type Period, type Tx } from "../lib/parse.ts";
 
-interface Props { m: Model; openTx: (t: Tx) => void; goUnpaid: () => void; goTransactions: (reviewOnly: boolean) => void; goReports: () => void; goDeadlines: () => void; goPayroll: () => void; matchCount?: number; onboarding?: OnboardingRow[] }
+interface Props { m: Model; openTx: (t: Tx) => void; goUnpaid: () => void; goTransactions: (reviewOnly: boolean) => void; goReports: () => void; goDeadlines: () => void; goPayroll: () => void; matchCount?: number; onboarding?: OnboardingRow[]; visits?: UpcomingRow[] | null; upToday?: string; goInvoices?: () => void }
 
 function Stat({ label, value, sub, warn }: { label: string; value: string; sub?: string; warn?: boolean }) {
   return (
@@ -20,10 +22,24 @@ function Stat({ label, value, sub, warn }: { label: string; value: string; sub?:
   );
 }
 
+// The first thing on the screen: today's visits with their note check, and how many invoices are waiting on a tap.
+function VisitsToday({ rows, today, goInvoices }: { rows: UpcomingRow[]; today: string; goInvoices?: () => void }) {
+  const seen = new Map(rows.flatMap((r) => r.visitNotes).filter((v) => v.date === today).map((v) => [v.code, v]));
+  const ready = todoList(rows, today).readyCount;
+  if (!seen.size && !ready) return null;
+  return (
+    <div className="card" aria-label="Visits today">
+      <div className="label">Visits today</div>
+      {seen.size ? <VisitNotes notes={[...seen.values()]} code="" monthly={false} quiet /> : <div className="sub">None on the calendar.</div>}
+      {ready > 0 && goInvoices && <button className="btn sm" onClick={goInvoices}>{ready} ready to bill</button>}
+    </div>
+  );
+}
+
 const APPROVAL_WORD = { approved: "approved", stale: "approval stale", none: "not approved", revoked: "revoked" } as const;
 const APPROVAL_CLASS = { approved: "done", stale: "month", none: "blocked", revoked: "overdue" } as const;
 
-export function TodayScreen({ m, openTx, goUnpaid, goTransactions, goReports, goDeadlines, goPayroll, matchCount = 0, onboarding = [] }: Props) {
+export function TodayScreen({ m, openTx, goUnpaid, goTransactions, goReports, goDeadlines, goPayroll, matchCount = 0, onboarding = [], visits, upToday = "", goInvoices }: Props) {
   const label = useLabel();
   const s = m.summary;
   const [period, setPeriod] = useState<Period>("1M");
@@ -51,6 +67,8 @@ export function TodayScreen({ m, openTx, goUnpaid, goTransactions, goReports, go
   return (
     <section>
       <h2>Today <span className="muted">as of {s.asOf || "?"}</span></h2>
+
+      <VisitsToday rows={visits ?? []} today={upToday} goInvoices={goInvoices} />
 
       <div className="card hero">
         <div className="row"><div className="label">Profit</div><PeriodToggle value={period} onChange={setPeriod} /></div>
