@@ -190,7 +190,7 @@ export function soFar(r: UpcomingRow): string {
 export function blockedReason(r: UpcomingRow): string {
   switch (r.state) {
     case "READY": return canCreate(r) ? "" : "missing its key; tap Refresh";
-    case "UPCOMING": return isMonthly(r) ? `month not over yet; ready ${md(r.readyAt || r.end)}` : "visit not over yet";
+    case "UPCOMING": return isMonthly(r) ? `month not over yet; ready ${md(r.readyAt || r.end)}` : "visit not started yet";
     case "WAVE": return "bill in Wave";
     case "DRAFTED": return r.number ? `invoice ${r.number} drafted` : "invoice drafted";
     case "SENT": case "ISSUED": case "PAID": return `invoice ${r.number || "?"} ${r.state.toLowerCase()}`;

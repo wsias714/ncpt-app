@@ -108,7 +108,7 @@ describe("display helpers", () => {
   });
   it("says why the button is unavailable", () => {
     expect(blockedReason(row({ state: "READY" }))).toBe("");
-    expect(blockedReason(row({ state: "UPCOMING" }))).toBe("visit not over yet");
+    expect(blockedReason(row({ state: "UPCOMING" }))).toBe("visit not started yet");
     expect(blockedReason(row({ state: "UPCOMING", billing: "monthly", readyAt: "2030-03-31T10:00-08:00" }))).toBe("month not over yet; ready 3/31");
     expect(blockedReason(row({ state: "WAVE" }))).toBe("bill in Wave");
     expect(blockedReason(row({ state: "DRAFTED", number: "9101" }))).toBe("invoice 9101 drafted");
