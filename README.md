@@ -65,7 +65,7 @@ Reached from Deadlines (the nav has no room for more at 390px) and a Today card.
 
 ## Deploy
 
-GitHub Pages from `main` via `.github/workflows/deploy.yml`. Not enabled: no remote exists yet.
+GitHub Pages from `main` via `.github/workflows/deploy.yml`: every push to `main` goes live (rule in `CLAUDE.md`).
 
 ## ROADMAP
 

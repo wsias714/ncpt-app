@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canApprove, cardState, parseOutbox, sendRow } from "./outbox.ts";
+import { canApprove, cardState, notDone, parseOutbox, sendRow } from "./outbox.ts";
 import { outboxFixture } from "./fixtures.ts";
 
 describe("parseOutbox", () => {
@@ -32,6 +32,21 @@ describe("cardState", () => {
     expect(cardState("SEND")).toEqual({ approveDisabled: true, closedOut: false, sendRequested: true });
     expect(cardState("CANCEL")).toEqual({ approveDisabled: false, closedOut: false, sendRequested: false });
     expect(cardState(undefined).approveDisabled).toBe(false);
+  });
+});
+
+describe("notDone", () => {
+  const asked = Date.parse("2027-01-01T01:00:00.000Z"); // 12/31, 5 PM Pacific
+  const min = (n: number) => asked + n * 60_000;
+  const at = (n: number) => new Date(min(n)).toISOString();
+  it("a row the script rewrote after the request, still waiting minutes later, was not done", () => {
+    expect(notDone(asked, at(1), min(4))).toBe(true);
+  });
+  it("stays quiet when nothing was asked, the script has not run since, or it is too soon to tell", () => {
+    expect(notDone(undefined, at(1), min(4))).toBe(false);
+    expect(notDone(asked, at(-10), min(60))).toBe(false);
+    expect(notDone(asked, at(1), min(2))).toBe(false);
+    expect(notDone(asked, "", min(60))).toBe(false);
   });
 });
 

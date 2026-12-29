@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { AuthExpiredError, TABS, appendUrl, approvalsUrl, batchUrl, createReader, decisionRow, filingsUrl, sendUrl } from "./sheets.ts";
+import { AuthExpiredError, TABS, appendUrl, approvalsUrl, batchUrl, createReader, decisionRow, filingsUrl, pastYears, sendUrl } from "./sheets.ts";
 
 const ok = (values: unknown[][][]) => ({
   ok: true, status: 200,
@@ -39,6 +39,37 @@ describe("createReader", () => {
     const tabs = await createReader(() => "t", f, "S").read();
     expect(tabs["App Monthly"]).toEqual([]);
     expect(tabs["App Summary"]).toEqual([["x"]]);
+  });
+  it("a failed read is an error, never an empty tab (only 400 and 404 mean the tab is missing)", async () => {
+    const f = (tab: string, status: number) => vi.fn(async (url: string) => (
+      url.includes("values:batchGet") ? { ok: false, status: 400, json: async () => ({}) }
+        : url.includes(tab) ? { ok: false, status, json: async () => ({}) }
+          : { ok: true, status: 200, json: async () => ({ values: [["x"]] }) }));
+    await expect(createReader(() => "t", f("App%20Invoices", 429), "S").read()).rejects.toThrow("429");
+    await expect(createReader(() => "t", f("App%20Outbox", 503), "S").readOutbox()).rejects.toThrow("503");
+    await expect(createReader(() => "t", f("App%20Upcoming", 500), "S").readUpcoming()).rejects.toThrow("500");
+    expect(await createReader(() => "t", f("App%20Outbox", 400), "S").readOutbox()).toEqual([]);
+    expect(await createReader(() => "t", f("App%20Upcoming", 404), "S").readUpcoming()).toEqual([]);
+  });
+  it("once P&L turns to 2027, reads the 2026 statement tabs too; before that, never asks for them", async () => {
+    const title = (y: string) => [[`Profit & loss ${y} (cash basis), through ${y}-01-15`]];
+    expect(pastYears(title("2026"))).toEqual([]);
+    expect(pastYears(title("2028"))).toEqual(["2026", "2027"]);
+    expect(pastYears([])).toEqual([]);
+    const reader = (y: string, pastOk = true) => {
+      const f = vi.fn(async (url: string) => (url === batchUrl("S", TABS)
+        ? ok(TABS.map((t) => (t === "P&L" ? title(y) : [[t]])))
+        : pastOk ? ok([[["pl"]], [["bs"]]]) : { ok: false, status: 400, json: async () => ({}) }));
+      return { f, r: createReader(() => "t", f, "S") };
+    };
+    const dec = reader("2026");
+    await dec.r.read();
+    expect(dec.f).toHaveBeenCalledTimes(1);
+    const jan = await reader("2027").r.read();
+    expect([jan["P&L 2026"], jan["Balance Sheet 2026"]]).toEqual([[["pl"]], [["bs"]]]);
+    const missing = await reader("2027", false).r.read(); // a problem with the past year never hides the current books
+    expect(missing["P&L 2026"]).toEqual([]);
+    expect(missing["App Summary"]).toEqual([["App Summary"]]);
   });
   it("signals expired or missing auth", async () => {
     await expect(createReader(() => null, vi.fn(), "S").read()).rejects.toBeInstanceOf(AuthExpiredError);

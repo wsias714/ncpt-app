@@ -12,7 +12,7 @@
 // `App Approvals` (payroll run approve or revoke), `App Filings` (a filing recorded as done) and `App Mileage Set`
 // (a mileage setting edit). The app pays, files and submits nothing; Python reads these rows at the next publish.
 import { MILEAGE_SET_TAB, MILEAGE_TAB } from "./mileage.ts";
-import { MATCHES_TAB, type Grid, type MatchChoice } from "./parse.ts";
+import { MATCHES_TAB, statementYear, text, type Grid, type MatchChoice } from "./parse.ts";
 import { FILINGS_TAB } from "./filings.ts";
 import { CODES_TAB } from "./names.ts";
 import { ONBOARDING_TAB } from "./onboarding.ts";
@@ -30,7 +30,17 @@ export const TABS = [
   "App Clients", "App Deadlines", "App Payroll", "App Kits", "P&L 2025", "P&L 2024", "Balance Sheet 2025", "Balance Sheet 2024", // history years, from Wave's books
 ] as const;
 export type Tab = (typeof TABS)[number];
-export type Tabs = Record<Tab, Grid>;
+export type Tabs = Record<Tab, Grid> & { [pastYearTab: string]: Grid };
+
+const FIRST_LEDGER_YEAR = 2026;
+/** Finished years with statement tabs of their own from our ledger: 2026 up to the year before the one on `P&L`. The full
+ *  publish that turns `P&L` to a new year writes last year's tabs with it, so none is asked for before it exists. */
+export function pastYears(pnl: Grid): string[] {
+  const current = Number(statementYear(text(pnl[0]?.[0])));
+  return Array.from({ length: Math.max(0, current - FIRST_LEDGER_YEAR) }, (_, i) => String(FIRST_LEDGER_YEAR + i));
+}
+
+const missingTab = (status: number) => status === 400 || status === 404; // anything else is a failed read, not an empty tab
 
 export const DECISIONS_TAB = "App Decisions";
 
@@ -119,10 +129,18 @@ export function createReader(
         for (const t of TABS) {
           const r = await fetchFn(tabUrl(sheetId, t), { headers });
           if (r.status === 401) throw new AuthExpiredError("Sign-in expired");
+          if (!r.ok && !missingTab(r.status)) throw new Error(`Sheets read failed (${r.status})`);
           out[t] = r.ok ? (((await r.json()) as { values?: Grid }).values ?? []) : [];
         }
       } else {
         throw new Error(`Sheets read failed (${res.status})`);
+      }
+      const past = pastYears(out["P&L"]).flatMap((y) => [`P&L ${y}`, `Balance Sheet ${y}`]);
+      if (past.length) { // on its own: a problem here leaves a past year out of the list, never the current books
+        const r = await fetchFn(batchUrl(sheetId, past), { headers });
+        if (r.status === 401) throw new AuthExpiredError("Sign-in expired");
+        const ranges = r.ok ? ((await r.json()) as { valueRanges?: { values?: Grid }[] }).valueRanges : undefined;
+        past.forEach((t, i) => { out[t] = ranges?.[i]?.values ?? []; });
       }
       cache = out;
       return out;
@@ -133,16 +151,18 @@ export function createReader(
       if (res.status === 401) throw new AuthExpiredError("Sign-in expired");
       return res.ok ? (((await res.json()) as { values?: Grid }).values ?? []) : [];
     },
-    // Runtime-only: invoice emails awaiting approval. Missing tab = empty.
+    // Runtime-only: invoice emails awaiting approval. Missing tab = empty; a failed read throws, so it never looks like "nothing waiting".
     async readOutbox(): Promise<Grid> {
       const res = await fetchFn(tabUrl(sheetId, OUTBOX_TAB), { headers: auth() });
       if (res.status === 401) throw new AuthExpiredError("Sign-in expired");
+      if (!res.ok && !missingTab(res.status)) throw new Error(`Sheets read failed (${res.status})`);
       return res.ok ? (((await res.json()) as { values?: Grid }).values ?? []) : [];
     },
-    // Expected invoices for the next 7 days (codes only). Missing tab or any non-auth failure = empty.
+    // Expected invoices for the next 7 days (codes only). Missing tab = empty; a failed read throws ("could not load").
     async readUpcoming(): Promise<Grid> {
       const res = await fetchFn(tabUrl(sheetId, UPCOMING_TAB), { headers: auth() });
       if (res.status === 401) throw new AuthExpiredError("Sign-in expired");
+      if (!res.ok && !missingTab(res.status)) throw new Error(`Sheets read failed (${res.status})`);
       return res.ok ? (((await res.json()) as { values?: Grid }).values ?? []) : [];
     },
     // Proposed deposit matches (generated tab, codes only). The tab may not exist yet: a missing tab, any non-auth failure

@@ -73,6 +73,29 @@ describe("parseSummary", () => {
     // a past year compares against the year before it
     expect(compareYears(monthly, "2029-12-31", "YTD", { asOfComplete: true }).priorMonths).toBe(0);
   });
+  it("the statements carry their own year, so on Jan 1 last year's P&L is not shown as the new year's", () => {
+    const pnl2026 = [["Profit & loss 2026 (cash basis), through 2026-12-29"], ...pnlFixture.slice(1)];
+    const summary = [["Key", "Value"], ["as_of", "2027-01-01"]];
+    const jan1 = buildModel({ ...demoTabs, "App Summary": summary, "P&L": pnl2026 }, "2027-01-01");
+    expect([jan1.summary.asOf, jan1.statementsYear]).toEqual(["2027-01-01", "2026"]);
+    const pnl2027 = [["Profit & loss 2027 (cash basis), through 2027-01-15"], ...pnlFixture.slice(1)];
+    const jan15 = buildModel({ ...demoTabs, "P&L": pnl2027, "P&L 2026": pnl2026, "Balance Sheet 2026": bsFixture }, "2027-01-15");
+    expect(jan15.statementsYear).toBe("2027");
+    expect(Object.keys(jan15.pnlHistory)).toContain("2026");
+    expect(Object.keys(jan15.bsHistory)).toContain("2026");
+  });
+  it("a decision saved this session gives way to the same row once the sheet has Python's answer on it", () => {
+    const when = "2027-01-01T01:00:00.123Z";
+    const mine = { entry: "bank:t1", account: "7000", note: "", who: "Julie", when, status: "" };
+    const tab = (status: string) => ({ ...demoTabs, "App Decisions": [["Entry", "Account", "Note", "Who", "When", "Status"], ["bank:t1", "7000", "", "Julie", when, status]] });
+    expect(buildModel(tab("rejected: locked period"), "2027-01-01", [mine]).latest.get("bank:t1")?.status).toBe("rejected: locked period");
+    expect(buildModel({ ...demoTabs, "App Decisions": [] }, "2027-01-01", [mine]).latest.get("bank:t1")?.status).toBe("");
+  });
+  it("shows the ledger's warnings, which Python writes in the Note column", () => {
+    const g = [["Key", "Value", "Note"], ["ledger_warnings", 1, "filing not recorded: F1 2026Q4 (BAD_WHEN, App Filings row 4)"]];
+    expect(parseSummary(g).warnings).toBe("filing not recorded: F1 2026Q4 (BAD_WHEN, App Filings row 4)");
+    expect(parseSummary([["Key", "Value", "Note"]]).warnings).toBe("");
+  });
   it("builds past-year statements only when the tab has data", () => {
     const tabs = { ...demoTabs, "P&L 2025": pnlFixture, "P&L 2024": [], "Balance Sheet 2025": [], "Balance Sheet 2024": [] };
     const m = buildModel(tabs, "2030-03-15");
@@ -103,6 +126,12 @@ describe("transactions and decisions", () => {
     expect(isPending(txs[1], latest)).toBe(false); // decision equals published code
     expect(isPending(txs[0], latest)).toBe(true);
     expect(isPending(txs[3], latest)).toBe(false);
+  });
+  it("a new category is pending until Python applies it, not forever (it is published under its code)", () => {
+    const d = (status: string) => latestDecisions([{ entry: txs[0].entry, account: "NEW:Laser supplies", note: "", who: "Julie", when: "", status }]);
+    expect(isPending(txs[0], d(""))).toBe(true);
+    expect(isPending(txs[0], d("applied"))).toBe(false);
+    expect(isPending(txs[0], d("rejected: locked period"))).toBe(false);
   });
   it("needs booking excludes pending lines", () => {
     expect(txs.filter((t) => needsBooking(t, latest)).map((t) => t.entry)).toEqual(["bank:t3"]);

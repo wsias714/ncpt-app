@@ -6,7 +6,7 @@ import { isMonthly } from "../lib/upcoming.ts";
 import { ConfirmSheet } from "../components/ConfirmSheet.tsx";
 import { AwaitingOk, type MatchAnswers } from "../components/MatchCards.tsx";
 import type { MileageVisit } from "../lib/mileage.ts";
-import { canApprove, cardState, type MarkAction, type OutboxItem, type OutboxRequest } from "../lib/outbox.ts";
+import { canApprove, cardState, notDone, type MarkAction, type OutboxItem, type OutboxRequest } from "../lib/outbox.ts";
 import { invoiceStats, money, type ArItem, type Decision, type Match, type MatchChoice } from "../lib/parse.ts";
 import type { UpcomingRow } from "../lib/upcoming.ts";
 import { AwaitingPayment, NeedsAttention, RecentlyPaid } from "./ArScreen.tsx";
@@ -24,6 +24,7 @@ interface Props {
   outbox: OutboxItem[] | null; // null: not loaded (names off, or not signed in)
   outboxNote?: string;         // why it did not load, when it failed (shown instead of the names-off hint)
   requested: Requested;
+  askedAt: ReadonlyMap<string, number>; // when each request was made, by invoice number or App Upcoming key
   onSend: (i: OutboxItem) => Promise<void>;
   onCancel: (i: OutboxItem) => Promise<void>;
   onCloseOut: (i: OutboxItem) => Promise<void>; // no email: discard the draft, issue the invoice, the deposit closes it
@@ -35,12 +36,14 @@ interface Props {
   onMatchAnswer?: (m: Match, choice: MatchChoice) => Promise<void>;
 }
 
-function Preview({ i, visit, requested, onSend, onCancel, onCloseOut }: { i: OutboxItem; visit?: UpcomingRow; requested?: OutboxRequest; onSend: Props["onSend"]; onCancel: Props["onCancel"]; onCloseOut: Props["onCloseOut"] }) {
+function Preview({ i, visit, requested: asked, askedAt, onSend, onCancel, onCloseOut }: { i: OutboxItem; visit?: UpcomingRow; requested?: OutboxRequest; askedAt?: number; onSend: Props["onSend"]; onCancel: Props["onCancel"]; onCloseOut: Props["onCloseOut"] }) {
   const label = useLabel();
   const [confirm, setConfirm] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [closing, setClosing] = useState(false);
+  const failed = !!asked && asked !== "CANCEL" && notDone(askedAt, i.prepared);
+  const requested = failed ? undefined : asked;
   const state = cardState(requested);
   const run = async (f: () => Promise<void>) => {
     setBusy(true); setErr("");
@@ -64,6 +67,7 @@ function Preview({ i, visit, requested, onSend, onCancel, onCloseOut }: { i: Out
         <dt>Attached</dt><dd>{i.pdf ? <a href={i.pdf} target="_blank" rel="noreferrer">{i.attachment || "invoice PDF"}</a> : (i.attachment || <span className="warn">no PDF</span>)}</dd>
       </dl>
       <pre className="mailbody">{i.body}</pre>
+      {failed && <p className="warn">Your last request for this invoice did not go through. Check the email above and try again.</p>}
       {state.closedOut ? (
         <>
           <p className="ok">Closed out. The draft is discarded within about a minute; Refresh to see it under Awaiting payment.</p>
@@ -111,7 +115,7 @@ export function InvoicesScreen(p: Props) {
   return (
     <section>
       <h2>Invoices</h2>
-      <UpcomingList rows={p.upcoming} today={p.upToday} requested={p.requestedVisits} onCreate={p.onDraftVisit} mileage={p.mileage} />
+      <UpcomingList rows={p.upcoming} today={p.upToday} requested={p.requestedVisits} askedAt={p.askedAt} onCreate={p.onDraftVisit} mileage={p.mileage} />
       {p.goMileage && <p className="sub">Mileage counts from filed visit notes. <button className="link" onClick={p.goMileage}>Mileage by day</button></p>}
 
       <h3>Ready to send <span className="muted">{outbox === null ? st.readyToSend.length : ready.length}</span></h3>
@@ -121,7 +125,7 @@ export function InvoicesScreen(p: Props) {
         <>
           {ready.length === 0 && <p className="muted">Nothing waiting. Tap Create invoice above once a visit is over.</p>}
           <ul className="list">
-            {ready.map((i) => <Preview key={i.number} i={i} visit={p.upcoming?.find((r) => r.number === i.number)} requested={requested.get(i.number)} onSend={onSend} onCancel={onCancel} onCloseOut={onCloseOut} />)}
+            {ready.map((i) => <Preview key={i.number} i={i} visit={p.upcoming?.find((r) => r.number === i.number)} requested={requested.get(i.number)} askedAt={p.askedAt.get(i.number)} onSend={onSend} onCancel={onCancel} onCloseOut={onCloseOut} />)}
           </ul>
           {sent.length > 0 && (
             <>

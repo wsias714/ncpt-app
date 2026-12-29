@@ -67,6 +67,8 @@ export function App() {
   // Invoice emails (recipients and text) are read like names: names on only, memory only. Demo uses made-up fixtures.
   const [outbox, setOutbox] = useState<OutboxItem[] | null>(demo && demoOutboxOn(window.location.search, namesOn) ? parseOutbox(demoOutbox) : null);
   const [requested, setRequested] = useState<Requested>(new Map());
+  const [askedAt, setAskedAt] = useState<ReadonlyMap<string, number>>(new Map()); // when, by invoice number or App Upcoming key
+  const asked = (key: string) => setAskedAt((a) => new Map(a).set(key, Date.now()));
   // Expected invoices (App Upcoming, codes only): read with names on or off, on its own so a missing tab is just empty.
   const [upcoming, setUpcoming] = useState<UpcomingRow[] | null>(demo ? parseUpcoming(demoUpcomingFor(window.location.search, pacificToday())) : []);
   const [requestedVisits, setRequestedVisits] = useState<ReadonlySet<string>>(new Set()); // App Upcoming keys, this session
@@ -135,7 +137,7 @@ export function App() {
     try { await signIn(); setSignedIn(true); await load(true); }
     catch (e) { setError(e instanceof Error ? e.message : "Sign-in failed"); }
   };
-  const doSignOut = () => { signOut(); reader.clear(); setNameMap(NO_NAMES); setTabs(null); setSignedIn(false); setSent([]); setOutbox(null); setRequested(new Map()); setApprovalSent(null); setFiled(new Set()); setUpcoming([]); setRequestedVisits(new Set()); setMarked(new Map()); setMatches(null); setOnboarding(null); setMatchAnswers(new Map()); setMileage(null); };
+  const doSignOut = () => { signOut(); reader.clear(); setNameMap(NO_NAMES); setTabs(null); setSignedIn(false); setSent([]); setOutbox(null); setRequested(new Map()); setApprovalSent(null); setFiled(new Set()); setUpcoming([]); setRequestedVisits(new Set()); setAskedAt(new Map()); setMarked(new Map()); setMatches(null); setOnboarding(null); setMatchAnswers(new Map()); setMileage(null); };
 
   // Feedback: started once signed in, so a note saved while signed out is sent now. Demo sends nothing.
   const [feedback, setFeedback] = useState<ReturnType<typeof startFeedback> | null>(null);
@@ -165,18 +167,21 @@ export function App() {
     if (!who) return;
     await appendSend(sendRow(action as SendAction, item.number, item.fingerprint, who));
     setRequested((r) => new Map(r).set(item.number, action));
+    asked(item.number);
   };
   // No email: [Number, "", CLOSE_OUT, Who, When]. The script discards the Gmail draft and sets the invoice ISSUED.
   const closeOut = async (item: OutboxItem) => {
     if (!who) return;
     await appendSend(sendRow("CLOSE_OUT", item.number, "", who));
     setRequested((r) => new Map(r).set(item.number, "CLOSE_OUT"));
+    asked(item.number);
   };
   // Tap to create: [Key, Fingerprint, DRAFT_VISIT, Who, When]. The button stays disabled for the session.
   const draftVisit = async (r: UpcomingRow) => {
     if (!who) return;
     await appendSend(sendRow("DRAFT_VISIT", r.key, r.fingerprint, who));
     setRequestedVisits((s) => new Set([...s, r.key]));
+    asked(r.key);
   };
   // Mark sent / Mark issued / Void a draft with no email: [Number, "", action, Who, When].
   const markInvoice = async (i: ArItem, action: MarkAction) => {
@@ -295,7 +300,7 @@ export function App() {
           <InvoicesScreen items={model.invoices} today={model.today} upcoming={upcoming} upToday={pacificToday()}
             requestedVisits={requestedVisits} onDraftVisit={draftVisit}
             mileage={mileage?.visits} goMileage={() => go("mileage")}
-            outbox={outbox} outboxNote={outboxNote} requested={requested}
+            outbox={outbox} outboxNote={outboxNote} requested={requested} askedAt={askedAt}
             onSend={(i) => requestSend("SEND", i)} onCancel={(i) => requestSend("CANCEL", i)} onCloseOut={closeOut}
             marked={marked} onMark={markInvoice}
             matches={matches} matchAnswers={matchAnswers} latest={model.latest} onMatchAnswer={answerMatch} />

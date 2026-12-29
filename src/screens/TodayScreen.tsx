@@ -188,6 +188,7 @@ export function TodayScreen({ m, openTx, goUnpaid, goTransactions, goReports, go
         <button className="link" onClick={goReports}>Books health</button>
         Last closed month: {s.lastClosedMonth || "none yet"}.{" "}
         {s.closeBlockers.length === 0 ? "No close blockers." : <span className="warn">{s.closeBlockers.length} blocker(s): {s.closeBlockers.join("; ")}</span>}
+        {s.warnings && <span className="warn"> Books warnings: {s.warnings}</span>}
       </div>
     </section>
   );

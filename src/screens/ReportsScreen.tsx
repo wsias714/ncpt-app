@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { BarChart, LineChart } from "../components/Chart.tsx";
 import { PeriodToggle } from "../components/PeriodToggle.tsx";
-import { HISTORY_YEARS, type Model } from "../lib/model.ts";
+import type { Model } from "../lib/model.ts";
 import {
   beforeOwnerPay, compareYears, money, monthlyYears, ownerPayInMonths, PERIOD_LABEL, TREND_RANGES, trendMonths,
   hasTransactionsForCode, periodWindow, type Period, type TrendRange,
@@ -11,8 +11,10 @@ type Seg = "is" | "bs" | "trends" | "yoy";
 interface Props { m: Model; filterByCode: (code: string) => void; openInvoices?: () => void }
 
 const currentYear = (m: Model) => m.summary.asOf.slice(0, 4) || m.today.slice(0, 4);
-// The current year first, then the past years that were published.
-const statementYears = (m: Model, have: (y: string) => boolean) => [currentYear(m), ...HISTORY_YEARS.filter((y) => y !== currentYear(m) && have(y))];
+// The statements' own year: in the first days of January they still hold last year until the next full publish.
+const statementCurrent = (m: Model) => m.statementsYear || currentYear(m);
+// That year first, then the past years that were published.
+const statementYears = (m: Model, past: Record<string, unknown>) => [statementCurrent(m), ...Object.keys(past).filter((y) => y !== statementCurrent(m)).sort().reverse()];
 
 function YearSelect({ years, value, onChange }: { years: string[]; value: string; onChange: (y: string) => void }) {
   if (years.length < 2) return null;
@@ -24,7 +26,7 @@ function YearSelect({ years, value, onChange }: { years: string[]; value: string
 }
 
 function Statement({ m, filterByCode, openInvoices }: Props) {
-  const cur = currentYear(m);
+  const cur = statementCurrent(m);
   const [year, setYear] = useState(cur);
   const [basis, setBasis] = useState<"cash" | "accrual">("cash");
   const [period, setPeriod] = useState<Period>("YTD");
@@ -51,7 +53,7 @@ function Statement({ m, filterByCode, openInvoices }: Props) {
     : period === "1M" ? (past ? `${p.months[L - 1]} ${year}` : PERIOD_LABEL[period])
     : monthCols.length === 0 ? "No full months yet"
     : `${p.months[monthCols[0]]} to ${p.months[monthCols[monthCols.length - 1]]} ${year} (${monthCols.length} full months)`;
-  const years = statementYears(m, (y) => !!m.pnlHistory[y]);
+  const years = statementYears(m, m.pnlHistory);
   return (
     <>
       <div className="filters">
@@ -101,11 +103,11 @@ function Statement({ m, filterByCode, openInvoices }: Props) {
 }
 
 function Balance({ m }: { m: Model }) {
-  const cur = currentYear(m);
+  const cur = statementCurrent(m);
   const [year, setYear] = useState(cur);
   const [idx, setIdx] = useState(-1);
   const b = year !== cur ? m.bsHistory[year] ?? m.bs : m.bs;
-  const years = statementYears(m, (y) => !!m.bsHistory[y]);
+  const years = statementYears(m, m.bsHistory);
   if (b.sections.length === 0) return <p className="muted">The balance sheet has not been published yet.</p>;
   const i = idx < 0 ? b.ends.length - 1 : Math.min(idx, b.ends.length - 1);
   return (
@@ -225,6 +227,7 @@ export function ReportsScreen({ m, filterByCode, openInvoices }: Props) {
       <p className="sub">Last closed month: {s.lastClosedMonth || "none yet"}.</p>
       {s.closeBlockers.length === 0 ? <p className="sub">No close blockers.</p>
         : <ul className="list">{s.closeBlockers.map((b) => <li key={b} className="warn">{b}</li>)}</ul>}
+      {s.warnings && <p className="warn">Books warnings: {s.warnings}</p>}
     </section>
   );
 }

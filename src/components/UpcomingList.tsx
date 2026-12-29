@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { mileageNote, type MileageVisit } from "../lib/mileage.ts";
+import { notDone } from "../lib/outbox.ts";
 import { money } from "../lib/parse.ts";
 import {
   billingLabel, blockedReason, canCreate, confirmText, isMonthly, missingNote, noteMissing, soFar, todoList, unlinkedLine, whenText,
@@ -19,7 +20,7 @@ const STATE_CLASS: Record<UpState, string> = {
 // Billing that never emails: the draft shows up under Needs attention for Mark issued, not under Ready to send.
 const handOver = (r: UpcomingRow) => r.billing === "at_visit" || r.billing === "none";
 
-function Item({ r, dated, requested, onCreate, mileage }: { r: UpcomingRow; dated: boolean; requested: boolean; onCreate: (r: UpcomingRow) => void; mileage?: MileageVisit }) {
+function Item({ r, dated, requested, failed, onCreate, mileage }: { r: UpcomingRow; dated: boolean; requested: boolean; failed: boolean; onCreate: (r: UpcomingRow) => void; mileage?: MileageVisit }) {
   const label = useLabel();
   const wave = r.state === "WAVE";
   const reason = blockedReason(r);
@@ -43,6 +44,7 @@ function Item({ r, dated, requested, onCreate, mileage }: { r: UpcomingRow; date
         </div>
       </div>
       <VisitNotes notes={r.visitNotes} code={r.code} monthly={isMonthly(r)} />
+      {failed && <p className="warn small">The last request for this invoice did not go through. Try again.</p>}
       {wave ? (
         <div className="sub">Bill in Wave (before the app's start date).</div>
       ) : requested ? (
@@ -67,12 +69,15 @@ interface Props {
   rows: UpcomingRow[] | null; // null: could not load
   today: string; // Pacific
   requested: ReadonlySet<string>; // App Upcoming keys asked for this session
+  askedAt?: ReadonlyMap<string, number>; // when, by key
   onCreate: (r: UpcomingRow) => Promise<void>;
   mileage?: ReadonlyMap<string, MileageVisit>; // App Mileage, by App Upcoming key: creating the invoice confirms the miles
 }
 
 // To do, next 7 days (App Upcoming). Codes only, so it works with names off.
-export function UpcomingList({ rows, today, requested, onCreate, mileage }: Props) {
+export function UpcomingList({ rows, today, requested: asked, askedAt, onCreate, mileage }: Props) {
+  const failed = new Set((rows ?? []).filter((r) => asked.has(r.key) && r.state === "READY" && notDone(askedAt?.get(r.key), r.published)).map((r) => r.key));
+  const requested = new Set([...asked].filter((k) => !failed.has(k)));
   const label = useLabel();
   const [confirm, setConfirm] = useState<UpcomingRow | null>(null);
   const list = todoList(rows ?? [], today);
@@ -88,7 +93,7 @@ export function UpcomingList({ rows, today, requested, onCreate, mileage }: Prop
         <div key={g.key} className="dayg">
           <h4>{g.label}</h4>
           <ul className="list">
-            {g.rows.map((r) => <Item key={r.key} r={r} dated={g.key === "earlier"} requested={requested.has(r.key)} onCreate={setConfirm} mileage={mileage?.get(r.key)} />)}
+            {g.rows.map((r) => <Item key={r.key} r={r} dated={g.key === "earlier"} requested={requested.has(r.key)} failed={failed.has(r.key)} onCreate={setConfirm} mileage={mileage?.get(r.key)} />)}
           </ul>
         </div>
       ))}

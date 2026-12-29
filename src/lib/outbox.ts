@@ -55,6 +55,17 @@ export function sendRow(action: SendAction, number: string, fingerprint: string,
   return [action === "DRAFT" ? "" : number, fp, action, who, now.toISOString()];
 }
 
+const ANSWER_MS = 3 * 60_000; // the script works every minute
+/**
+ * A request the script handled without doing it (the draft changed since the preview, sending is off, Gmail refused).
+ * `stamp` is when the script last wrote the row, which is still waiting: written after the request, and a few minutes
+ * have passed. The reason is in the Send Log tab. Asking again is safe: the script sends an invoice at most once.
+ */
+export function notDone(askedAt: number | undefined, stamp: string | undefined, now: number = Date.now()): boolean {
+  const written = Date.parse(stamp ?? "");
+  return askedAt !== undefined && Number.isFinite(written) && written > askedAt && now - askedAt > ANSWER_MS;
+}
+
 /** What a Ready to send card asked for this session (SEND / CANCEL / CLOSE_OUT), by invoice number. */
 export type OutboxRequest = "SEND" | "CANCEL" | "CLOSE_OUT";
 

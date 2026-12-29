@@ -74,13 +74,15 @@ export interface Summary {
   mileageDue: string;
   lastClosedMonth: string;
   closeBlockers: string[]; // empty when "none"
+  warnings: string; // "" when none: the ledger's own warnings, and filings recorded here that Python refused (codes only)
   needsBooking: number | null;
   present: boolean;
 }
 
 export function parseSummary(grid: Grid): Summary {
   const kv = new Map<string, unknown>();
-  for (const row of dataRows(grid)) kv.set(text(row[0]), row[1]);
+  const notes = new Map<string, string>();
+  for (const row of dataRows(grid)) { kv.set(text(row[0]), row[1]); notes.set(text(row[0]), text(row[2])); }
   const n = (k: string) => toNumber(kv.get(k));
   const blockers = text(kv.get("close_blockers"));
   return {
@@ -102,6 +104,7 @@ export function parseSummary(grid: Grid): Summary {
     mileageDue: text(kv.get("mileage_due")),
     lastClosedMonth: text(kv.get("last_closed_month")),
     closeBlockers: !blockers || blockers.toLowerCase() === "none" ? [] : blockers.split(";").map((s) => s.trim()).filter(Boolean),
+    warnings: notes.get("ledger_warnings") ?? "",
     needsBooking: n("needs_booking"),
     present: kv.size > 0,
   };
@@ -208,10 +211,11 @@ export function latestDecisions(ds: Decision[]): Map<string, Decision> {
 }
 
 // Pending: the latest decision is not yet the published Category code (IGNORE compares case-insensitively, since
-// Python accepts any case) and Python has not rejected it.
+// Python accepts any case) and Python has not judged it yet. A new category is saved as NEW:<name> and published under the
+// code it was given, so an applied row is not pending even though the two never match.
 export function isPending(tx: Tx, latest: Map<string, Decision>): boolean {
   const d = latest.get(tx.entry);
-  return !!d && d.account.toUpperCase() !== tx.code.toUpperCase() && !/^rejected/i.test(d.status);
+  return !!d && d.account.toUpperCase() !== tx.code.toUpperCase() && !/^(rejected|applied)/i.test(d.status);
 }
 
 export const needsBooking = (tx: Tx, latest: Map<string, Decision>): boolean =>
@@ -496,6 +500,9 @@ export interface Pnl {
   net: number[];
 }
 export const EMPTY_PNL: Pnl = { title: "", months: [], sections: [], net: [] };
+
+/** The year a statement tab is for, from its title ("Profit & loss 2026 (cash basis), through 2026-12-31"), or "". */
+export const statementYear = (title: string): string => /\b(20\d{2})\b/.exec(title)?.[1] ?? "";
 
 export function parsePnl(grid: Grid): Pnl {
   const h = grid.findIndex((r) => text(r?.[0]) === "Code" && text(r?.[1]) === "Account");
