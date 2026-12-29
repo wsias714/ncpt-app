@@ -2,7 +2,7 @@ import { useState } from "react";
 import { mileageNote, type MileageVisit } from "../lib/mileage.ts";
 import { money } from "../lib/parse.ts";
 import {
-  billingLabel, blockedReason, canCreate, confirmText, isMonthly, missingNote, noteMissing, soFar, timeRange, todoList, unlinkedLine,
+  billingLabel, blockedReason, canCreate, confirmText, isMonthly, missingNote, noteMissing, soFar, todoList, unlinkedLine, whenText,
   type UpcomingRow, type UpState,
 } from "../lib/upcoming.ts";
 import { ConfirmSheet } from "./ConfirmSheet.tsx";
@@ -19,12 +19,12 @@ const STATE_CLASS: Record<UpState, string> = {
 // Billing that never emails: the draft shows up under Needs attention for Mark issued, not under Ready to send.
 const handOver = (r: UpcomingRow) => r.billing === "at_visit" || r.billing === "none";
 
-function Item({ r, requested, onCreate, mileage }: { r: UpcomingRow; requested: boolean; onCreate: (r: UpcomingRow) => void; mileage?: MileageVisit }) {
+function Item({ r, dated, requested, onCreate, mileage }: { r: UpcomingRow; dated: boolean; requested: boolean; onCreate: (r: UpcomingRow) => void; mileage?: MileageVisit }) {
   const label = useLabel();
   const wave = r.state === "WAVE";
   const reason = blockedReason(r);
   const unnoted = r.state === "READY" && r.visitNotes.some(noteMissing);   // still billable, but not offered as ready
-  const when = isMonthly(r) ? soFar(r) : timeRange(r.start, r.end);
+  const when = isMonthly(r) ? soFar(r) : whenText(r, dated);
   // The script's note repeats the "so far" figures for a month; show only what it adds after the "ready" part.
   const scriptNote = isMonthly(r) ? r.note.replace(/^.*?ready [\d/]+;?\s*/i, "") : r.note;
   // the per-visit lines below say the same thing better
@@ -88,7 +88,7 @@ export function UpcomingList({ rows, today, requested, onCreate, mileage }: Prop
         <div key={g.key} className="dayg">
           <h4>{g.label}</h4>
           <ul className="list">
-            {g.rows.map((r) => <Item key={r.key} r={r} requested={requested.has(r.key)} onCreate={setConfirm} mileage={mileage?.get(r.key)} />)}
+            {g.rows.map((r) => <Item key={r.key} r={r} dated={g.key === "earlier"} requested={requested.has(r.key)} onCreate={setConfirm} mileage={mileage?.get(r.key)} />)}
           </ul>
         </div>
       ))}

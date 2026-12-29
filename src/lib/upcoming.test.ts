@@ -3,7 +3,7 @@ import golden from "./upcoming.golden.json";
 import { demoUpcoming } from "./demo.ts";
 import {
   addDays, blockedReason, canCreate, confirmText, dayShort, missingNote, pacificToday, parseUpcoming, soFar, timeRange, todoList,
-  noteCheck, noteLink, unlinkedLine, UPCOMING_HEAD, UP_STATES, type UpcomingRow,
+  noteCheck, noteLink, unlinkedLine, whenText, UPCOMING_HEAD, UP_STATES, type UpcomingRow,
 } from "./upcoming.ts";
 
 // upcoming.golden.json is the App Upcoming grid the Apps Script test writes (CFO ncpt_books/apps-script/upcoming.golden.json),
@@ -177,5 +177,13 @@ describe("visit note check", () => {
     expect(noteCheck(cell({ ...base, d: "2026-12-07", a: 0 })).text).toBe("Note complete");
     expect(noteCheck(cell({ ...base, f: "" })).text).toBe("Note filed, fields not checked \u00b7 address \u2713");
     expect(noteLink(cell({ ...base, id: "../x" }))).toBe("");
+  });
+});
+
+describe("whenText", () => {
+  it("puts the day on a visit from an earlier day, so it never reads as today's", () => {
+    expect(whenText(row({}), true)).toBe("Tue 3/12, 9:00-10:30");
+    expect(whenText(row({}))).toBe("9:00-10:30");
+    expect(whenText(row({ start: "", end: "" }), true)).toBe("");
   });
 });

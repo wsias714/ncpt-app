@@ -152,6 +152,11 @@ export function timeRange(start: string, end: string): string {
   return `${hm(a)} ${pa ? "pm" : "am"}-${hm(b)} ${pb ? "pm" : "am"}`;
 }
 
+/** The time line on a visit card. `dated` for a visit from an earlier day: a bare time there reads as today's. */
+export function whenText(r: UpcomingRow, dated = false): string {
+  return [dated && r.start ? dayShort(r.start) : "", timeRange(r.start, r.end)].filter(Boolean).join(", ");
+}
+
 const num = (n: number | null) => (n === null ? "?" : String(Math.round(n * 100) / 100));
 const usd = (n: number | null) => (n === null ? "?" : n.toLocaleString("en-US", { style: "currency", currency: "USD" }).replace(/\.00$/, ""));
 
