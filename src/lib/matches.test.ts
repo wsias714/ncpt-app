@@ -87,13 +87,16 @@ describe("the decision row", () => {
 
 describe("readMatches tolerates a missing tab", () => {
   const res = (status: number, body: unknown = {}) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
-  it("returns the grid, or null for a missing tab, a server error or a network failure", async () => {
+  it("returns the grid, or null for a missing tab; a server error or a network failure is reported, never shown as empty", async () => {
     const g = [["Match"], ["m1"]];
     expect(await createReader(() => "t", async () => res(200, { values: g }), "S").readMatches()).toEqual(g);
     expect(await createReader(() => "t", async () => res(200, {}), "S").readMatches()).toEqual([]);
     expect(await createReader(() => "t", async () => res(400), "S").readMatches()).toBeNull();
-    expect(await createReader(() => "t", async () => res(500), "S").readMatches()).toBeNull();
-    expect(await createReader(() => "t", async () => { throw new Error("offline"); }, "S").readMatches()).toBeNull();
+    for (const read of ["readMatches", "readOnboarding", "readMileage"] as const) {
+      expect(await createReader(() => "t", async () => res(404), "S")[read]()).toBeNull();
+      await expect(createReader(() => "t", async () => res(500), "S")[read]()).rejects.toThrow("500");
+      await expect(createReader(() => "t", async () => { throw new Error("offline"); }, "S")[read]()).rejects.toThrow("offline");
+    }
     const f = vi.fn(async () => res(200, { values: g }));
     await createReader(() => "t", f, "S").readMatches();
     expect((f.mock.calls[0] as unknown as [string])[0]).toBe(tabUrl("S", "App Matches"));

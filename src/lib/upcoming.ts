@@ -48,7 +48,7 @@ export interface NoteCheck { tone: "ok" | "warn" | "wait"; text: string }
 export const noteMissing = (v: VisitNote): boolean => v.over && (!v.filed || v.blank?.length === NOTE_FIELDS.length);
 
 /** The address feeds mileage from 2027: a coming visit needs it, and so does any visit from then on. 2026's past visits don't. */
-const addressMissing = (v: VisitNote): boolean => !v.address && (!v.over || v.date >= "2027-01-01");
+export const addressMissing = (v: VisitNote): boolean => !v.address && (!v.over || v.date >= "2027-01-01");
 
 /** Nothing to say yet: a coming visit with its address on the calendar. */
 export const noteQuiet = (v: VisitNote): boolean => !v.over && !v.filed && v.address;

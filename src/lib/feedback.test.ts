@@ -1,8 +1,5 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import appSource from "../App.tsx?raw";
-import { FeedbackLink } from "../components/FeedbackLink.tsx";
+import shellSource from "../components/Shell.tsx?raw";
 import { feedbackRow } from "./feedbackRow.ts";
 import { createReader, feedbackUrl } from "./sheets.ts";
 
@@ -10,9 +7,9 @@ const ITEM = { id: "0123456789abcdef", app: "ncpt", kind: "bug" as const, text: 
   version: "", device: { kind: "mobile", ua: "test agent", screen: "390x800", standalone: "true" } };
 
 describe("feedback button", () => {
-  it("is in the header", () => {
-    expect(renderToStaticMarkup(createElement(FeedbackLink, { onOpen: () => {} }))).toContain(">Feedback</button>");
-    expect(appSource.slice(appSource.indexOf("<header>"), appSource.indexOf("</header>"))).toContain("<FeedbackLink");
+  it("is in the desktop rail and on the Menu page", () => {
+    const menu = shellSource.indexOf("export function MenuScreen");
+    for (const part of [shellSource.slice(0, menu), shellSource.slice(menu)]) expect(part).toMatch(/onClick=\{p\.onFeedback\}>Feedback<\/button>/);
   });
 
   it("sends the typed note only: no user agent, no screen data", () => {

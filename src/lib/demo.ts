@@ -4,15 +4,18 @@
 // Extra switches for checking states: &payroll=block (a check blocks Approve), &payroll=none and &kits=none (tab not published),
 // &upcoming=none (App Upcoming not published yet), &outbox=on (show the made-up email previews even with names off;
 // by default demo mirrors the real app, where previews need Names on).
+// &who=Julie|Wade opens as that person (Wade by default), &who=none starts at "Who is this?". &fake=1 shows obviously invented
+// names (nothing is fetched). &fail=visits,emails,deposits,clients,mileage makes those lists fail to load; &fail=save makes every
+// save fail; &slow=1 makes a save take 3 seconds. &request=failed: earlier requests that did not go through. &clear=1: nothing to do.
 import {
   accountsFixture, bsFixture, clientsFixture, deadlinesFixture, decisionsFixture, decisionsWithStatusFixture, invoicesFixture, kitDeadlinesFixture,
   kitsFixture, monthlyFixture, outboxFixture, payrollBlockedFixture, payrollFixture, pnlFixture, summaryFixture, txFixture, txIgnoredRows,
 } from "./fixtures.ts";
 import { MATCHES_HEAD, type Grid } from "./parse.ts";
+import type { NameMap } from "./names.ts";
 import type { Tabs } from "./sheets.ts";
 import { addDays, md, UPCOMING_HEAD } from "./upcoming.ts";
-
-export const demoOutbox = outboxFixture;
+import type { Who } from "./who.ts";
 
 export const demoActive = (search: string): boolean => import.meta.env.DEV && new URLSearchParams(search).has("demo");
 
@@ -85,13 +88,89 @@ export function demoUpcoming(today: string): Grid {
   ];
 }
 
-export function demoTabsFor(search: string, today: string): Tabs {
-  const q = new URLSearchParams(search);
+const param = (search: string, key: string): string => new URLSearchParams(search).get(key) ?? "";
+const has = (search: string, key: string, value: string): boolean => param(search, key).split(",").includes(value);
+const DAY = 86_400_000;
+const span = (a: string, b: string): number => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
+/** Moves every ISO date in a fixture by the same number of days, so the demo reads as today's whenever it is opened. */
+const shift = (g: Grid, days: number): Grid => g.map((r) => r.map((c) => (typeof c === "string" ? c.replace(/\b20\d\d-\d\d-\d\d\b/g, (d) => addDays(d, days)) : c)));
+const FIXTURE_TODAY = "2030-03-15"; // the as-of date the bank and summary fixtures were written for
+
+function demoBank(today: string): Pick<Tabs, "App Transactions" | "App Decisions" | "App Summary" | "App Monthly"> {
+  const move = (g: Grid) => shift(g, span(FIXTURE_TODAY, today));
+  const month = (n: number) => { const i = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1 + n; return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`; };
+  const money: [number, number, number, number][] = [[-14, 3000, 900, 1000], [-13, 2500, 700, 0], [-12, 3300, 1000, 0], [-6, 5100, 1000, 0], [-5, 5000, 3500, 2050], [-4, 6300, 1100, 0], [-3, 5900, 1200, 0], [-2, 6800, 3500, 2250], [-1, 5400, 1100, 0], [0, 3600, 840, 400]];
+  const [head, ...txs] = [...move([...txFixture, ...txIgnoredRows])];
   return {
-    ...demoTabs,
-    "App Invoices": demoInvoices(today),
-    "App Payroll": q.get("payroll") === "block" ? payrollBlockedFixture : q.get("payroll") === "none" ? [] : payrollFixture,
-    "App Kits": q.get("kits") === "none" ? [] : kitsFixture,
+    "App Transactions": [head,
+      ["bank:d1", addDays(today, -2), "Checking", -12.5, "MYSTERY CHARGE 0117", "", "", "review", "tiller", ""],
+      ["bank:d2", addDays(today, -6), "Card", -18, "HARBOR PARKING 22", "", "", "review", "tiller", ""],
+      ["bank:d3", addDays(today, -8), "Checking", 25, "SAVINGS TRANSFER 0002", "", "", "review", "tiller", ""],
+      ...txs].sort((a, b) => String(b[1] === "Date" ? "9" : b[1]).localeCompare(String(a[1] === "Date" ? "9" : a[1]))),
+    "App Decisions": [["Entry", "Account", "Note", "Who", "When", "Status"], ...move([...decisionsFixture, ...decisionsWithStatusFixture.slice(1, 3)]).slice(1),
+      ["bank:d3", "IGNORE", "", "Wade", `${addDays(today, -1)}T18:00:00.000Z`, "rejected: say why it is ignored"]],
+    "App Summary": summaryFixture.map((r) => (r[0] === "as_of" ? [r[0], today, r[2]] : r[0] === "built" ? [r[0], `${today}T06:00`, r[2]] : r[0] === "mileage_due" ? [r[0], addDays(today, 17), r[2]]
+      : r[0] === "last_closed_month" ? [r[0], month(-2), r[2]] : r[0] === "close_blockers" ? [r[0], `${month(-1)}: bank rec off by 12.00; ${month(-1)}: payroll residue`, r[2]] : r)),
+    "App Monthly": [monthlyFixture[0], ...money.map(([n, inc, exp, wages], k) => [month(n), inc, exp, inc - exp, inc - exp + 100, 7000 + k * 320, 900 + k * 60, 80 + k * 20, wages, wages ? 50 : 0])],
+  };
+}
+
+/** Made-up deadlines in every state, around `today`, with the periods the kit and payroll fixtures use. */
+export function demoDeadlines(today: string): Grid {
+  const d = (n: number) => addDays(today, n);
+  const row = (id: string, title: string, kind: string, period: string, left: number | null, state: string, method: string, level: string, x: { blocker?: string; verify?: string; note?: string; raw?: string } = {}) =>
+    [id, title, "NCPT", kind, period, left === null ? "" : d(left), x.raw ?? (left === null ? "" : d(left)), x.raw ? "yes" : "", left ?? "", state, x.blocker ?? "", method, level, x.verify ?? "", "", x.note ?? ""];
+  return [
+    deadlinesFixture[0],
+    row("X1", "Workers comp audit form", "insurance", "2026", -3, "open", "Insurer portal", "state"),
+    row("X2", "Form 940 FUTA deposit Q3", "payroll", "2026Q3", 1, "blocked", "EFTPS", "federal", { blocker: "Waiting on the Q3 wage report", note: "Only if over $500" }),
+    row("X3", "Form 941 Q3", "payroll", "2026Q3", -40, "done", "E-file", "federal"),
+    row("X4", "DE 9 and DE 9C Q3", "payroll", "2026Q3", 5, "done", "e-Services", "state"),
+    row("X5", "Q4 payroll deposit", "payroll", "2026Q4", -1, "blocked", "EFTPS", "federal", { blocker: "Q4 payroll not run yet" }),
+    row("X6", "Business license renewal", "license", "2027", 6, "open", "City portal", "local"),
+    row("X7", "Professional liability renewal", "insurance", "2027", 6, "verify", "Insurer portal", "state", { verify: "Confirm the renewal date with the carrier" }),
+    row("X8", "W-2 and W-3", "payroll", "2026", 34, "open", "SSA Business Services", "federal"),
+    row("X9", "1099-NEC filing", "payroll", "2026", 34, "verify", "IRIS", "federal", { verify: "Threshold for tax year 2026 is $2,000 (confirm)" }),
+    row("X10", "Sales tax permit review", "license", "", null, "undated", "", "state", { verify: "Confirm whether the permit applies" }),
+    row("X11", "Form 944 annual payroll return", "payroll", "2026", 33, "exempt", "", "federal", { note: "Files 941 quarterly instead" }),
+    row("X12", "S corporation return", "tax", "2026", 110, "open", "E-file", "federal"),
+    row("F1", "Form 941 Q4", "filing", "2026Q4", 34, "open", "TaxBandits", "federal", { raw: d(33) }),
+    row("F2", "Federal tax deposit Q4", "payment", "2026Q4", 17, "blocked", "EFTPS", "federal", { blocker: "Q4 payroll not run yet" }),
+    row("F3", "Form 940 (FUTA)", "filing", "2026", 34, "open", "TaxBandits", "federal"),
+    row("F4", "W-2 / W-3 (Julie)", "filing", "2026", 34, "open", "SSA Business Services", "federal"),
+    row("C1", "DE 9 Q4", "filing", "2026Q4", 34, "open", "EDD e-Services", "state"),
+    row("C2", "DE 9C Q4", "filing", "2026Q4", 34, "open", "EDD e-Services", "state"),
+    row("C3", "EDD deposit Q4", "payment", "2026Q4", 34, "open", "EDD e-Services", "state"),
+    row("I1", "Quarterly payroll run", "payment", "2026Q4", -7, "open", "Payroll tracker", "internal"),
+  ];
+}
+
+function demoPayroll(search: string, today: string): Grid {
+  const pick = param(search, "payroll");
+  if (pick === "none") return [];
+  const to: Record<string, string> = { "2026-12-22": addDays(today, -7), "2026-12-31": addDays(today, -1), "2027-01-15": addDays(today, 17), "2027-02-01": addDays(today, 34), "2027-01-08": addDays(today, -4) };
+  const g = (pick === "block" ? payrollBlockedFixture : payrollFixture).map((r) => r.map((c) => (typeof c === "string" ? c.replace(/\b20\d\d-\d\d-\d\d\b/g, (x) => to[x] ?? x) : c)));
+  return !["approved", "stale", "revoked"].includes(pick) ? g
+    : g.map((r) => (r[0] === "meta" && r[1] === "approval" ? ["meta", "approval", "Approval", "", "", pick, pick === "revoked" ? "Revoked by Wade" : "Approved by Wade"] : r));
+}
+
+export function demoTabsFor(search: string, today: string): Tabs {
+  const year = today.slice(0, 4), statement = (g: Grid, from: string, y: string) => g.map((r) => r.map((c) => (typeof c === "string" ? c.replaceAll(from, y) : c)));
+  const bank = demoBank(today);
+  const tabs: Tabs = {
+    ...demoTabs, ...bank,
+    "App Invoices": demoInvoices(today).concat([["9114", "Customer L", addDays(today, -1), addDays(today, 29), 250, "DRAFT", "ncpt-books", "", "", "Y"]]),
+    "App Clients": shift(clientsFixture, 0).map((r, i) => (i && typeof r[0] === "string" ? [r[0].replace("2030", year).replace("2029", String(Number(year) - 1)), ...r.slice(1)] : r)),
+    "App Deadlines": demoDeadlines(today),
+    "App Payroll": demoPayroll(search, today),
+    "App Kits": param(search, "kits") === "none" ? [] : kitsFixture,
+    "P&L": statement(pnlFixture, "2030", year), "Balance Sheet": statement(bsFixture, "2030", year),
+    "P&L 2025": pnlFixture, "Balance Sheet 2025": bsFixture,
+  };
+  return param(search, "clear") !== "1" ? tabs : {
+    ...tabs, "App Deadlines": tabs["App Deadlines"].filter((r) => !["X1", "X5", "X6", "X7", "I1"].includes(String(r[0]))), "App Payroll": [], "App Kits": [],
+    "App Transactions": tabs["App Transactions"].filter((r) => r[7] !== "review"), "App Invoices": tabs["App Invoices"].filter((r) => r[5] !== "DRAFT"),
+    "App Summary": tabs["App Summary"].map((r) => (r[0] === "close_blockers" ? [r[0], "none", ""] : r)),
   };
 }
 
@@ -107,9 +186,58 @@ export function demoMatches(today: string): Grid {
 }
 
 export const demoMatchesFor = (search: string, today: string): Grid =>
-  new URLSearchParams(search).get("matches") === "none" ? [] : demoMatches(today);
+  param(search, "matches") === "none" || param(search, "clear") === "1" ? [] : [...demoMatches(today),
+    ["demo-m4", addDays(today, -3), 800, "zelle", "medium", "Customer E", "9106+9105", 800, "", "proposed", "Amount equals the two invoices together; one payer on the deposit.", "Customer C: 9104"]];
 
-export const demoUpcomingFor = (search: string, today: string): Grid =>
-  new URLSearchParams(search).get("upcoming") === "none" ? [] : demoUpcoming(today);
+export function demoUpcomingFor(search: string, today: string): Grid {
+  if (param(search, "upcoming") === "none") return [];
+  const g = demoUpcoming(today), old = new Date(Date.now() - DAY).toISOString();
+  const more = (key: string, code: string, state: string, number: string, fp: string) =>
+    [key, code, "per_visit", `${addDays(today, -1)}T11:00-08:00`, `${addDays(today, -1)}T12:00-08:00`, "1", "1", "200.00", addDays(today, -1), "", state, number, "", fp, old,
+      JSON.stringify([{ d: addDays(today, -1), c: code, o: 1, n: 1, id: "demo-note-doc", f: "BP,HR,O2,Subjective,Assessment", a: 1 }])];
+  if (param(search, "clear") === "1") {
+    return g.filter((r) => ["State", "UPCOMING", "WAVE", "SENT", "ISSUED", "PAID"].includes(String(r[10])))
+      .map((r) => r.map((c, i) => (i === 15 && typeof c === "string" ? c.replaceAll('"a":0', '"a":1') : c)));
+  }
+  return [...g, more("V-demo-11", "Customer L", "DRAFTED", "9113", "fp-11"), more("V-demo-12", "Customer M", "READY", "", "")];
+}
 
+export const demoOnboardingFor = (search: string): Grid => (param(search, "clear") === "1" ? [] : [["Code", "Status", "Needs"], ["Customer M", "New", "confirm new client; rate and billing"]]);
+
+/** Made-up App Mileage: a counted day with a visit that could go home first, and a day waiting on an address. */
+export function demoMileage(today: string): Grid {
+  const row = (key: string, code: string, n: number, time: string, miles: string, missing = "", home = "", can = "") => ["visit", key, code, addDays(today, n), time, miles, missing, home, can];
+  return [["Kind", "Key", "Code", "Date", "Time", "Miles", "Missing", "Home first", "Can go home"],
+    row("V-demo-1", "Customer A", -1, "09:00", "8.2"), row("V-demo-2", "Customer F", -1, "15:00", "16.4", "", "", "yes"), row("V-demo-0", "Customer C", -4, "10:00", "12.5", "", "yes", "yes"),
+    row("V-demo-9", "Customer E", -3, "11:30", "", "Customer E NO_LOCATION")];
+}
+
+export const demoWho = (search: string): Who | null => (param(search, "who") === "none" ? null : param(search, "who") === "Julie" ? "Julie" : "Wade");
+export type DemoList = "visits" | "emails" | "deposits" | "clients" | "mileage" | "save";
+export const demoFails = (search: string, list: DemoList): boolean => demoActive(search) && has(search, "fail", list);
+export const demoRequestFailed = (search: string): boolean => demoActive(search) && param(search, "request") === "failed";
+/** Stands in for a save in demo mode: nothing is written. */
+export async function demoSave(search: string): Promise<void> {
+  if (param(search, "slow") === "1") await new Promise((r) => setTimeout(r, 3000));
+  if (demoFails(search, "save")) throw new Error("Could not save (500)");
+}
+
+/** Obviously invented names, for checking the layout with names on. Nothing is fetched. */
+export const demoFakeNames = (search: string): NameMap | null => (!demoActive(search) || param(search, "fake") !== "1" ? null : new Map([
+  ["Customer A", "Marguerite Oakhurst"], ["Customer B", "Percival Thornbury"], ["Customer C", "Eleanor & Theodore Whitcombe-Featherstonehaugh"],
+  ["Customer D", "Desmond Fairweather"], ["Customer E", "Philippa Stonebridge"], ["Customer F", "Ignatius Bellweather"], ["Customer G", "Cordelia Marsh"],
+  ["Customer H", "Ambrose Penhallow"], ["Customer J", "Rosalind Achterberg"], ["Customer L", "Beatrix Holloway"], ["Customer M", "Clementine Farrow"], ["Customer V", "Winifred Ashdown"],
+]));
+
+/** The made-up emails, dated around today; with nothing to do, only the sent one. */
+export function demoOutboxFor(search: string, today: string): Grid {
+  const us = (iso: string) => `${md(iso)}/${iso.slice(0, 4)}`;
+  const prepared = demoRequestFailed(search) ? new Date().toISOString() : `${addDays(today, -1)}T08:00:00Z`;
+  const [head, ...rows] = outboxFixture;
+  return [head, ...rows.filter((r) => param(search, "clear") !== "1" || r[12] !== "READY").map((r) => {
+    const n = r[12] === "SENT" ? -9 : r[0] === "9102" ? -2 : -1, c = [...r];
+    c[2] = addDays(today, n); c[3] = addDays(today, n + 30); c[11] = String(r[11]).replace(/^\S+/, us(addDays(today, n))); c[14] = prepared;
+    return c;
+  })];
+}
 export const demoOutboxOn = (search: string, namesOn: boolean): boolean => namesOn || new URLSearchParams(search).get("outbox") === "on";

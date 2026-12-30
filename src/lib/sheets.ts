@@ -165,44 +165,14 @@ export function createReader(
       if (!res.ok && !missingTab(res.status)) throw new Error(`Sheets read failed (${res.status})`);
       return res.ok ? (((await res.json()) as { values?: Grid }).values ?? []) : [];
     },
-    // Proposed deposit matches (generated tab, codes only). The tab may not exist yet: a missing tab, any non-auth failure
-    // or an unreadable body = null (nothing shown). Only an expired sign-in throws.
-    async readMatches(): Promise<Grid | null> {
-      const headers = auth();
-      try {
-        const res = await fetchFn(tabUrl(sheetId, MATCHES_TAB), { headers });
-        if (res.status === 401) throw new AuthExpiredError("Sign-in expired");
-        return res.ok ? (((await res.json()) as { values?: Grid }).values ?? []) : null;
-      } catch (e) {
-        if (e instanceof AuthExpiredError) throw e;
-        return null;
-      }
-    },
-    // Clients that need a person (generated tab, codes only). Missing tab or any non-auth failure = null (nothing shown).
-    async readOnboarding(): Promise<Grid | null> {
-      const headers = auth();
-      try {
-        const res = await fetchFn(tabUrl(sheetId, ONBOARDING_TAB), { headers });
-        if (res.status === 401) throw new AuthExpiredError("Sign-in expired");
-        return res.ok ? (((await res.json()) as { values?: Grid }).values ?? []) : null;
-      } catch (e) {
-        if (e instanceof AuthExpiredError) throw e;
-        return null;
-      }
-    },
-    // Mileage per upcoming visit and each patient's settings (generated tab, codes only). Missing tab or any non-auth
-    // failure = null (nothing shown).
-    async readMileage(): Promise<Grid | null> {
-      const headers = auth();
-      try {
-        const res = await fetchFn(tabUrl(sheetId, MILEAGE_TAB), { headers });
-        if (res.status === 401) throw new AuthExpiredError("Sign-in expired");
-        return res.ok ? (((await res.json()) as { values?: Grid }).values ?? []) : null;
-      } catch (e) {
-        if (e instanceof AuthExpiredError) throw e;
-        return null;
-      }
-    },
+    // Generated tabs, codes only, that may not exist yet: missing = null (nothing shown). A failed read throws, so the
+    // screen says it could not load instead of looking empty.
+    // Proposed deposit matches.
+    async readMatches(): Promise<Grid | null> { return readGenerated(MATCHES_TAB); },
+    // Clients that need a person.
+    async readOnboarding(): Promise<Grid | null> { return readGenerated(ONBOARDING_TAB); },
+    // Mileage per upcoming visit and each patient's settings.
+    async readMileage(): Promise<Grid | null> { return readGenerated(MILEAGE_TAB); },
     // Writes: one appended row on App Decisions (a booking), App Send (an invoice approval), App Approvals
     // (a payroll run approve/revoke), App Filings (a filing recorded as done) or App Mileage Set (a mileage edit).
     async appendDecision(row: string[]): Promise<void> { return append(appendUrl(sheetId), row); },
@@ -213,6 +183,13 @@ export function createReader(
     async appendFeedback(row: string[]): Promise<void> { return append(feedbackUrl(sheetId), row); },
     clear(): void { cache = null; },
   };
+  async function readGenerated(tab: string): Promise<Grid | null> {
+    const res = await fetchFn(tabUrl(sheetId, tab), { headers: auth() });
+    if (res.status === 401) throw new AuthExpiredError("Sign-in expired");
+    if (missingTab(res.status)) return null;
+    if (!res.ok) throw new Error(`Sheets read failed (${res.status})`);
+    return ((await res.json()) as { values?: Grid }).values ?? [];
+  }
   async function append(url: string, row: string[]): Promise<void> {
     const res = await fetchFn(url, {
       method: "POST",

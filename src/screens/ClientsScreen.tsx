@@ -1,70 +1,65 @@
 import { useState } from "react";
 import { BarChart, LineChart } from "../components/Chart.tsx";
 import { useLabel } from "../components/NamesContext.tsx";
+import { Head, Sum, TextTabs } from "../components/ui.tsx";
 import { byClient, byMonth, byYear, clientYears, inRange, summarize, visitsText } from "../lib/clients.ts";
 import type { Model } from "../lib/model.ts";
 import { money } from "../lib/parse.ts";
+import { shortMonth } from "../lib/say.ts";
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 export function ClientsScreen({ m }: { m: Model }) {
   const label = useLabel();
   const [range, setRange] = useState("ALL");
-  if (m.clients.length === 0) return <section><h2>Clients</h2><p className="muted">Client history has not been published yet.</p></section>;
+  if (m.clients.length === 0) return <Head title="Clients"><p>Client history has not been published yet.</p></Head>;
   const asOf = m.summary.asOf || m.today;
-  const rows = inRange(m.clients, range, asOf);
-  const t = summarize(rows);
-  const years = byYear(inRange(m.clients, "ALL", asOf));
-  const months = byMonth(rows);
-  const list = byClient(rows, m.clients);
-  const top = list[0], top3 = list.slice(0, 3).reduce((a, c) => a + c.share, 0);
-  const yearsAsc = [...years].reverse();
+  const rows = inRange(m.clients, range, asOf), t = summarize(rows), years = byYear(inRange(m.clients, "ALL", asOf)), months = byMonth(rows), list = byClient(rows, m.clients);
+  const top = list[0], top3 = list.slice(0, 3).reduce((a, c) => a + c.share, 0), asc = [...years].reverse();
+  const ink = "var(--ink)";
   return (
-    <section>
-      <h2>Clients</h2>
-      <div className="filters">
-        <select value={range} onChange={(e) => setRange(e.target.value)} aria-label="Range">
-          <option value="ALL">All time</option>
-          <option value="12M">Last 12 months</option>
-          {clientYears(m.clients).map((y) => <option key={y} value={y}>{y}</option>)}
-        </select>
+    <>
+      <Head title="Clients">
+        <TextTabs label="Range" wrap value={range} onChange={setRange} options={[["ALL", "All time"], ["12M", "Last 12 months"], ...clientYears(m.clients).map((y) => [y, y] as const)]} />
+      </Head>
+      <div className="page wide">
+        <div className="cols">
+          <div>
+            <div className="ledger">
+              <Sum label="Invoiced" value={money(t.revenue)} /><Sum label="Collected" value={money(t.collected)} /><Sum label="Visits" value={visitsText(t.visits)} />
+              <Sum label="Per visit" value={money(t.perVisit)} /><Sum label="Clients seen" value={String(t.clients)} />
+              <Sum label={`Top client's share${top ? `, top 3 together ${pct(top3)}` : ""}`} value={top ? pct(top.share) : "n/a"} />
+            </div>
+            <section className="group">
+              <h2 className="t-group"><span>By client</span><span className="quiet">{list.length}</span></h2>
+              <ul className="wait">{list.map((c) => (
+                <li key={c.code}><div className="wrow">
+                  <span>{label(c.code)}</span><span className="nowrap">{money(c.revenue)}</span>
+                  <span className="t-small">{c.first === c.last ? shortMonth(c.first) : `${shortMonth(c.first)} to ${shortMonth(c.last)}`}</span>
+                  <span className="t-small end">{visitsText(c.visits)} {c.visits === 1 ? "visit" : "visits"}, {pct(c.share)}</span>
+                </div></li>
+              ))}</ul>
+            </section>
+            <p className="t-small quiet after">Invoiced is by invoice date, from every Wave invoice since 2019. A visit is a treatment, evaluation or wellness line; an invoice of procedure lines counts as one.</p>
+          </div>
+          <section>
+            <h2 className="t-group">By year</h2>
+            <ul className="wait">{years.map((y) => (
+              <li key={y.year}><div className="wrow">
+                <span>{y.year}</span><span className="nowrap">{money(y.revenue)}</span>
+                <span className="t-small wide">{visitsText(y.visits)} visits, {y.clients} {y.clients === 1 ? "client" : "clients"} ({y.newClients} new), {money(y.perVisit)} a visit</span>
+              </div></li>
+            ))}</ul>
+          </section>
+        </div>
+        <div className="charts">
+          <BarChart title="Invoiced by year" labels={asc.map((y) => y.year)} series={[{ name: "Invoiced", color: ink, values: asc.map((y) => y.revenue) }]} />
+          <BarChart title="Visits by year" labels={asc.map((y) => y.year)} series={[{ name: "Visits", color: ink, values: asc.map((y) => y.visits) }]} fmt={visitsText} />
+          <BarChart title="Invoiced by month" labels={months.map((p) => p.month)} series={[{ name: "Invoiced", color: ink, values: months.map((p) => p.revenue) }]} />
+          <BarChart title="Visits by month" labels={months.map((p) => p.month)} series={[{ name: "Visits", color: ink, values: months.map((p) => p.visits) }]} fmt={visitsText} />
+          <LineChart title="Clients seen by month" labels={months.map((p) => p.month)} series={[{ name: "Clients", color: ink, values: months.map((p) => p.clients) }]} fmt={String} />
+        </div>
       </div>
-      <div className="grid">
-        <div className="card"><div className="label">Invoiced</div><div className="value">{money(t.revenue)}</div></div>
-        <div className="card"><div className="label">Visits</div><div className="value">{visitsText(t.visits)}</div></div>
-        <div className="card"><div className="label">Clients seen</div><div className="value">{t.clients}</div></div>
-        <div className="card"><div className="label">Per visit</div><div className="value">{money(t.perVisit)}</div></div>
-        <div className="card"><div className="label">Collected</div><div className="value">{money(t.collected)}</div></div>
-        <div className="card"><div className="label">Top client share</div><div className="value">{top ? pct(top.share) : "n/a"}</div>
-          {top && <div className="muted">Top 3: {pct(top3)}</div>}</div>
-      </div>
-
-      <h3>By year</h3>
-      <ul className="list">
-        <li className="clhead"><strong>Year</strong><strong>Invoiced</strong><strong>Visits</strong><strong>Clients</strong><strong>New</strong><strong>Per visit</strong></li>
-        {years.map((y) => (
-          <li key={y.year} className="clrow"><span>{y.year}</span><span>{money(y.revenue)}</span><span>{visitsText(y.visits)}</span><span>{y.clients}</span><span>{y.newClients}</span><span>{money(y.perVisit)}</span></li>
-        ))}
-      </ul>
-      <BarChart title="Invoiced by year" labels={yearsAsc.map((y) => y.year)} series={[{ name: "Invoiced", color: "var(--accent)", values: yearsAsc.map((y) => y.revenue) }]} />
-      <BarChart title="Visits by year" labels={yearsAsc.map((y) => y.year)} series={[{ name: "Visits", color: "var(--accent)", values: yearsAsc.map((y) => y.visits) }]} fmt={(n) => visitsText(n)} />
-
-      <h3>By month</h3>
-      <BarChart title="Invoiced by month" labels={months.map((p) => p.month)} series={[{ name: "Invoiced", color: "var(--accent)", values: months.map((p) => p.revenue) }]} />
-      <BarChart title="Visits by month" labels={months.map((p) => p.month)} series={[{ name: "Visits", color: "var(--accent)", values: months.map((p) => p.visits) }]} fmt={(n) => visitsText(n)} />
-      <LineChart title="Clients seen by month" labels={months.map((p) => p.month)} series={[{ name: "Clients", color: "var(--accent)", values: months.map((p) => p.clients) }]} fmt={(n) => String(n)} />
-
-      <h3>By client</h3>
-      <ul className="list">
-        <li className="clhead2"><strong>Client</strong><strong>Invoiced</strong><strong>Visits</strong><strong>Share</strong></li>
-        {list.map((c) => (
-          <li key={c.code} className="clrow2">
-            <span className="grow">{label(c.code)}<span className="muted"> {c.first === c.last ? c.first : `${c.first} to ${c.last}`}</span></span>
-            <span>{money(c.revenue)}</span><span>{visitsText(c.visits)}</span><span>{pct(c.share)}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="sub">Invoiced is by invoice date, from every Wave invoice since 2019. A visit is a treatment, evaluation or wellness line; an invoice of procedure lines counts as one.</p>
-    </section>
+    </>
   );
 }
