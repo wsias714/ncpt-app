@@ -49,6 +49,7 @@ export function Months({ clients, monthly, rows }: { clients: ClientRow[]; month
       {clients.some((c) => c.month.startsWith(before)) && <TextTabs label="Year" value={year} onChange={setYear} options={[[now, now], [before, before]]} />}
       {!clients.length ? <p className="quiet">No visit history has been published yet.</p> : (
         <>
+          {rows === null && <p className="late">Visits not invoiced yet could not load. Tap Refresh.</p>}
           <dl className="totals">
             <div><dt>Visits</dt><dd>{t.visits}</dd></div>
             <div><dt>Hours</dt><dd>{hoursText(t.hours)}</dd></div>

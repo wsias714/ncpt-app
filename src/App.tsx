@@ -55,6 +55,7 @@ export function App() {
   const [ask, setAsk] = useState<Ask | null>(null); // the open question, one at a time
   const [mail, setMail] = useState<string | null>(null); // the invoice whose email is being read
   const [land, setLand] = useState(""); // where on the next screen to land (a kind of work), "" for the top
+  const [todayVisit, setTodayVisit] = useState(0); // each press of Today starts that screen fresh, on its Today view
   const [said, setSaid] = useState("");
   const [sent, setSent] = useState<Decision[]>([]); // this session only, memory
   const [kitSel, setKitSel] = useState<string | null>(null); // open filing kit (Id|Period)
@@ -285,6 +286,7 @@ export function App() {
   const go = (s: Screen, at = "") => {
     setMail(null); setKitSel(null); setLand(at);
     if (s === "tx") setFilter(NO_FILTER);
+    if (s === "today") setTodayVisit((n) => n + 1);
     if (s === screen && !at) window.scrollTo({ top: 0 });
     setScreen(s);
   };
@@ -315,7 +317,7 @@ export function App() {
     <ActionsContext.Provider value={actions}>
       <Shell {...shell}>
         {error && <p className="late banner" role="alert">{error}</p>}
-        {screen === "today" && <TodayScreen m={{ ...model, deadlines }} who={who} work={work} rows={upcoming} />}
+        {screen === "today" && <TodayScreen key={todayVisit} m={{ ...model, deadlines }} who={who} work={work} rows={upcoming} />}
         {screen === "ar" && <InvoicesScreen who={who} work={work} mail={mail} closeMail={() => { setMail(null); setLand("mails"); }} />}
         {screen === "deadlines" && <DueScreen rows={deadlines} who={who} work={work} />}
         {screen === "payroll" && <PayrollScreen run={model.payroll} recorded={approvalSent} who={who} work={work} today={today} />}

@@ -57,14 +57,13 @@ const Fold = ({ at, title, n, children }: { at: string; title: string; n: number
 
 /** The other person's whole flow on this screen: full cards, then Waiting and Closed folded. Nothing when they have none. */
 export function Theirs({ v, screen, cleared, top, children, noClosed, current }: { v: View; screen: WorkScreen; cleared?: string; top?: ReactNode; children?: ReactNode; noClosed?: boolean; current?: string }) {
-  if (v.empty && !children) return null;
+  if (v.empty && !top && !children) return null;
   return (
     <FenceBox who={v.who}>
-      {top}
-      {!v.empty && (
+      {(!v.empty || top) && (
         <details className="theirs" open={v.failures.length > 0 || undefined}>
           <summary className="fold"><span>{v.who}'s list</span><span className="quiet">{v.needs.length}</span></summary>
-          <NeedsList v={v} screen={screen} current={current} />
+          {top}<NeedsList v={v} screen={screen} current={current} />
           {v.needs.length === 0 && !v.failures.length && !top && <p className="none">Nothing needs {v.who}.</p>}
           <div className="folds">
             <Fold at="waiting" title={"Waiting" + (v.late ? `, ${v.late} late` : "")} n={v.waiting.length}><WaitingList list={v.waiting} screen={screen} failures={v.failures} cleared={cleared} /></Fold>
@@ -97,7 +96,8 @@ export function WorkPage({ who, work, screen, head, top, list = (v) => v, after,
       <div className="solo">{head}
         <section className="zone needs">
           <p className="t-name">Nothing here is yours, {who}.</p>
-          <Theirs v={list(theirs)} screen={screen} cleared={cleared} top={<Fenced.Provider value={true}>{top?.(theirs)}</Fenced.Provider>} noClosed={closed === null}>{after}</Theirs>
+          <Theirs v={list(theirs)} screen={screen} cleared={cleared} noClosed={closed === null}
+            top={top || after ? <Fenced.Provider value={true}>{top?.(theirs)}{after}</Fenced.Provider> : undefined} />
         </section>
       </div>
     );

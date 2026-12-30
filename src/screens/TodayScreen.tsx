@@ -82,7 +82,8 @@ export function TodayScreen({ m, who, work, rows }: { m: Model; who: Who; work: 
     <>
       <div className="head">
         <h1 className="t-day">{longDay(a.today)}</h1>
-        {m.monthly.length > 0 && <button type="button" className="line earned" onClick={() => setTab("months")}>{money(earned)} earned in {year}</button>}
+        {m.monthly.length > 0 && (tab === "months" ? <p className="earned quiet">{money(earned)} earned in {year}</p>
+          : <button type="button" className="line earned" onClick={() => setTab("months")}>{money(earned)} earned in {year}</button>)}
         <TextTabs label="Show" value={tab} onChange={setTab} options={TABS} />
       </div>
       {tab === "today" && rows === null && <div className="head"><p className="late">Today's visits could not load. Tap Refresh.</p></div>}

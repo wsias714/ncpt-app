@@ -40,7 +40,7 @@ export function ClientsScreen({ m }: { m: Model }) {
                 </div></li>
               ))}</ul>
             </section>
-            <p className="t-small quiet after">Invoiced is by invoice date, from every Wave invoice since 2019. A visit is a treatment, evaluation or wellness line; an invoice of procedure lines counts as one.</p>
+            <p className="t-small quiet after">Invoiced is by invoice date, from every invoice since 2019. A visit is a treatment, evaluation or wellness line; an invoice of procedure lines counts as one.</p>
           </div>
           <section>
             <h2 className="t-group">By year</h2>
