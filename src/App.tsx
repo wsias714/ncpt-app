@@ -15,6 +15,7 @@ import {
 import { buildModel } from "./lib/model.ts";
 import { homeFirstRow, parseMileage, type MileageData } from "./lib/mileage.ts";
 import { NO_LINKS, parseLinks, type LinksData } from "./lib/links.ts";
+import { newClientRow, type NewClient } from "./lib/newClient.ts";
 import { parseOutbox, sendRow, type MarkAction, type OutboxItem, type OutboxRequest, type SendAction } from "./lib/outbox.ts";
 import { NO_FILTER, parseMatches, type ArItem, type Decision, type Match, type MatchChoice, type Tx, type TxFilter } from "./lib/parse.ts";
 import { parseOnboarding, type OnboardingRow } from "./lib/onboarding.ts";
@@ -42,7 +43,7 @@ const SEARCH = window.location.search;
 const SAID: Record<Ask["k"], string> = {
   create: "Requested. The invoice moved to Waiting.", send: "Approved. The email moved to Waiting and goes out within a minute.", closeout: "Closed without emailing. The invoice moved to Waiting.",
   mark: "Recorded. The invoice moved to Waiting.", match: "Recorded. The deposit moved to Waiting.", check: "Recorded. The deadline moved to Closed.", run: "Recorded. The payroll run updates within the hour.", book: "Saved. The line moved to Waiting.",
-  link: "Saved. Tap Refresh in about a minute.", unlink: "Undo saved. Tap Refresh in about a minute.", drop: "Saved. Tap Refresh in about a minute.",
+  link: "Saved. Tap Refresh in about a minute.", unlink: "Undo saved. Tap Refresh in about a minute.", newClient: "Saved. They are on the client sheet in about a minute.", drop: "Saved. Tap Refresh in about a minute.",
 };
 
 export function App() {
@@ -217,6 +218,13 @@ export function App() {
     setRequestedVisits((s) => new Set([...s, r.key]));
     asked(r.key);
   };
+  // The new-client form goes straight to the New Clients tab; the script there does the rest.
+  const addClient = async (c: NewClient) => {
+    if (!who) return;
+    if (demo) await demoSave(SEARCH);
+    else await reader.appendNewClient(newClientRow(c, who, new Date()));
+    setSaid(SAID.newClient);
+  };
   // Calendar links and prospects: [Key or code, payload, LINK | SKIP | PROSPECT | DROP | UNLINK, Who, When]. The script in Julie's account does the linking.
   const answerLink = async (action: "LINK" | "SKIP" | "PROSPECT" | "DROP" | "UNLINK", key: string, payload: string) => {
     if (!who) return;
@@ -271,7 +279,7 @@ export function App() {
   const work = useMemo(() => (model ? buildWork({
     today, txs: model.txs, latest: model.latest, invoices: model.invoices, deadlines: model.deadlines, payroll: model.payroll, kits: model.kits,
     closeBlockers: model.summary.closeBlockers, upcoming, outbox, outboxNote, matches, matchesFailed: failed.matches, onboarding, onboardingFailed: failed.onboarding,
-    requested, askedAt, requestedVisits, marked, matchAnswers, filed, approvalSent, links: links.links, clients: links.clients, answered,
+    requested, askedAt, requestedVisits, marked, matchAnswers, filed, approvalSent, links: links.links, clients: links.clients, noAddress: links.noAddress, answered,
   }) : null), [today, model, upcoming, outbox, outboxNote, matches, onboarding, failed, requested, askedAt, requestedVisits, marked, matchAnswers, filed, approvalSent, links, answered]);
 
   // Land where the link pointed (a group of work, opened if it is folded), else at the top.
@@ -306,7 +314,7 @@ export function App() {
     setScreen(s);
   };
   const filterByCode = (code: string) => { go("tx"); setFilter({ ...NO_FILTER, code }); };
-  const request = async (q: Exclude<Ask, { k: "book" | "check" | "link" | "unlink" | "drop" }>) => {
+  const request = async (q: Exclude<Ask, { k: "book" | "check" | "link" | "unlink" | "drop" | "newClient" }>) => {
     if (q.k === "create") await draftVisit(q.row);
     else if (q.k === "send") await requestSend("SEND", q.item);
     else if (q.k === "closeout") await closeOut(q.item);
@@ -347,7 +355,7 @@ export function App() {
         {screen === "menu" && <MenuScreen {...shell} />}
       </Shell>
       {ask && (
-        <Sheets ask={ask} accounts={model.accounts} onClose={() => setAsk(null)} onRequest={request} onLink={answerLink}
+        <Sheets ask={ask} accounts={model.accounts} onClose={() => setAsk(null)} onRequest={request} onLink={answerLink} onNewClient={addClient}
           onCheckOff={async (d, mark, note) => { await checkOff(d, mark, note); setSaid(SAID.check); }}
           onBook={async (tx, account, note) => { await saveDecision(tx, account, note); setSaid(SAID.book); }} />
       )}

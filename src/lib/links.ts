@@ -9,8 +9,10 @@ export const LINKS_HEAD = ["Type", "Key", "Code", "Kind", "Start", "End", "Price
 // prospect: had a call, not a client yet (their price, if any, is only a quote).
 export interface LinkClient { code: string; price: number | null; prospect: boolean }
 export interface AppLink { key: string; code: string; kind: "LINK" | "SKIP" | "PROSPECT"; start: string; end: string }
-export interface LinksData { clients: LinkClient[]; links: AppLink[] }
-export const NO_LINKS: LinksData = { clients: [], links: [] };
+// A coming appointment with no address on the calendar; onFile: the client sheet has one to copy.
+export interface NoAddress { code: string; start: string; onFile: boolean }
+export interface LinksData { clients: LinkClient[]; links: AppLink[]; noAddress: NoAddress[] }
+export const NO_LINKS: LinksData = { clients: [], links: [], noAddress: [] };
 
 const CODE_RE = /^Customer [A-Z0-9]{1,3}$/;
 
@@ -18,11 +20,12 @@ export function parseLinks(grid: Grid): LinksData {
   if (!grid || grid.length < 2) return NO_LINKS;
   const head = (grid[0] ?? []).map(text);
   const at = (r: unknown[], h: string) => { const i = head.indexOf(h); return i < 0 ? "" : text(r[i]); };
-  const out: LinksData = { clients: [], links: [] };
+  const out: LinksData = { clients: [], links: [], noAddress: [] };
   for (const r of grid.slice(1)) {
     if (!Array.isArray(r)) continue;
     const type = at(r, "Type"), code = at(r, "Code");
     if (type === "CLIENT" && CODE_RE.test(code)) out.clients.push({ code, price: toNumber(at(r, "Price")), prospect: at(r, "Kind") === "PROSPECT" });
+    else if (type === "ADDRESS" && at(r, "Start")) out.noAddress.push({ code: CODE_RE.test(code) ? code : "", start: at(r, "Start"), onFile: at(r, "Kind") === "ONFILE" });
     else if (type === "LINK" && at(r, "Key")) {
       const k = at(r, "Kind"), kind = k === "SKIP" || k === "PROSPECT" ? k : "LINK";
       if (kind === "SKIP" || CODE_RE.test(code)) out.links.push({ key: at(r, "Key"), code: kind === "SKIP" ? "" : code, kind, start: at(r, "Start"), end: at(r, "End") });

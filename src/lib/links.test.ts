@@ -12,7 +12,9 @@ describe("App Links", () => {
       ["LINK", "U-2", "", "SKIP", "2030-03-13T09:00-08:00", "2030-03-13T10:00-08:00", "", "w"]]);
     expect(d.clients).toEqual([{ code: "Customer A", price: 200, prospect: false }, { code: "Customer Q", price: null, prospect: true }]);
     expect(d.links.map((l) => [l.key, l.kind, l.code])).toEqual([["U-1", "LINK", "Customer Q"], ["U-2", "SKIP", ""]]);
-    expect(parseLinks([])).toEqual({ clients: [], links: [] });
+    expect(parseLinks([])).toEqual({ clients: [], links: [], noAddress: [] });
+    expect(parseLinks([[...LINKS_HEAD], ["ADDRESS", "U-3", "Customer A", "ONFILE", "2030-04-01T09:00-07:00", "2030-04-01T10:00-07:00", "", ""]]).noAddress)
+      .toEqual([{ code: "Customer A", start: "2030-04-01T09:00-07:00", onFile: true }]);
   });
   it("sends the client and, only when needed, the price; the row keeps them", () => {
     expect(linkPayload("fp", "Customer Q", 225)).toBe("fp|Customer Q|225");

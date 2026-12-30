@@ -23,7 +23,8 @@ export type Ask =
   | { k: "book"; tx: Tx }
   | { k: "link"; row: UpcomingRow }
   | { k: "unlink"; link: AppLink }
-  | { k: "drop"; code: string };
+  | { k: "drop"; code: string }
+  | { k: "newClient" };
 
 export interface Actions {
   today: string; year: string;

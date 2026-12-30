@@ -210,7 +210,9 @@ export function demoLinksFor(search: string, today: string): Grid {
   const clients = ["A", "B", "C", "D", "E", "F", "M"].map((c) => ["CLIENT", "", `Customer ${c}`, "", "", "", c === "M" ? "" : "200", ""]);
   clients.push(["CLIENT", "", "Customer P", "PROSPECT", "", "", "200", ""]);
   return [[...LINKS_HEAD], ...clients, ["LINK", "U-demo-0", "Customer C", "LINK", t(-8, "10:00"), t(-8, "11:00"), "", ""],
-    ["LINK", "U-demo-p", "Customer P", "PROSPECT", t(-4, "16:30"), t(-4, "17:00"), "", ""]];
+    ["LINK", "U-demo-p", "Customer P", "PROSPECT", t(-4, "16:30"), t(-4, "17:00"), "", ""],
+    ["ADDRESS", "U-demo-a", "Customer B", "ONFILE", t(12, "09:00"), t(12, "10:00"), "", ""],
+    ["ADDRESS", "U-demo-b", "", "", t(19, "14:00"), t(19, "15:00"), "", ""]];
 }
 
 export const demoOnboardingFor = (search: string): Grid => (param(search, "clear") === "1" ? [] : [["Code", "Status", "Needs"], ["Customer M", "New", "confirm new client; rate and billing"]]);

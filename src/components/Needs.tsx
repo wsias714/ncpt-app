@@ -235,7 +235,7 @@ function Item({ e, lead, current, screen }: { e: Entry; lead: boolean; current?:
 /** A fix the app cannot make: plain text, no button. */
 export function FixRow({ e }: { e: Entry }) {
   const label = useLabel(), { year } = useActions();
-  const [what, how] = e.kind === "address" ? [`${label(e.note.code)}, ${dayShort(e.note.date)}`, "Add the address to the calendar event"]
+  const [what, how] = e.kind === "address" ? [`${e.note.code ? label(e.note.code) : `Calendar entry at ${timeRange(e.time, "")}`}, ${dayShort(e.note.date)}`, `Add the address to the calendar event${e.onFile ? ". It is on the client sheet" : ""}`]
     : e.kind === "blocker" ? [blockerWords(e.text, year), "Blocks closing the month. Fix it in the books"]
     : e.kind === "client" ? [`${label(e.row.code)}${e.row.status ? `, ${/^new$/i.test(e.row.status) ? "new client" : e.row.status.toLowerCase()}` : ""}`, `${cap(e.row.needs.join(", "))}, in the Client Roster tab of the NCPT Books sheet`]
     : ["", ""];

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { BarChart, LineChart } from "../components/Chart.tsx";
 import { useLabel } from "../components/NamesContext.tsx";
 import { Head, Sum, TextTabs } from "../components/ui.tsx";
+import { useActions } from "../components/actions.ts";
+import { SHEET_ID } from "../lib/sheets.ts";
 import { byClient, byMonth, byYear, clientYears, inRange, summarize, visitsText } from "../lib/clients.ts";
 import type { Model } from "../lib/model.ts";
 import { money } from "../lib/parse.ts";
@@ -12,7 +14,14 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 export function ClientsScreen({ m }: { m: Model }) {
   const label = useLabel();
   const [range, setRange] = useState("ALL");
-  if (m.clients.length === 0) return <Head title="Clients"><p>Client history has not been published yet.</p></Head>;
+  const a = useActions();
+  const manage = (
+    <p className="acts">
+      <button type="button" className="line" onClick={() => a.ask({ k: "newClient" })}>New client</button>
+      <a className="line" href={`https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit`} target="_blank" rel="noreferrer">Open the client sheet</a>
+    </p>
+  );
+  if (m.clients.length === 0) return <Head title="Clients">{manage}<p>Client history has not been published yet.</p></Head>;
   const asOf = m.summary.asOf || m.today;
   const rows = inRange(m.clients, range, asOf), t = summarize(rows), years = byYear(inRange(m.clients, "ALL", asOf)), months = byMonth(rows), list = byClient(rows, m.clients);
   const top = list[0], top3 = list.slice(0, 3).reduce((a, c) => a + c.share, 0), asc = [...years].reverse();
@@ -20,6 +29,7 @@ export function ClientsScreen({ m }: { m: Model }) {
   return (
     <>
       <Head title="Clients">
+        {manage}
         <TextTabs label="Range" wrap value={range} onChange={setRange} options={[["ALL", "All time"], ["12M", "Last 12 months"], ...clientYears(m.clients).map((y) => [y, y] as const)]} />
       </Head>
       <div className="page wide">

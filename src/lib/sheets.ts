@@ -12,6 +12,7 @@
 // `App Approvals` (payroll run approve or revoke), `App Filings` (a filing recorded as done) and `App Mileage Set`
 // (a mileage setting edit). The app pays, files and submits nothing; Python reads these rows at the next publish.
 import { MILEAGE_SET_TAB, MILEAGE_TAB } from "./mileage.ts";
+import { NEW_CLIENT_TAB } from "./newClient.ts";
 import { MATCHES_TAB, statementYear, text, type Grid, type MatchChoice } from "./parse.ts";
 import { FILINGS_TAB } from "./filings.ts";
 import { LINKS_TAB } from "./links.ts";
@@ -83,6 +84,11 @@ export function mileageSetUrl(sheetId: string): string {
 // [Id, Period, Confirmation, Amount, Filed on, Method, Who, When, Note]
 export function filingsUrl(sheetId: string): string {
   return `${BASE(sheetId)}/values/${encodeURIComponent(FILINGS_TAB + "!A:I")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`;
+}
+
+// The new-client form (newClient.ts newClientRow): 12 cells, the script fills Result.
+export function newClientUrl(sheetId: string): string {
+  return `${BASE(sheetId)}/values/${encodeURIComponent(NEW_CLIENT_TAB + "!A:L")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`;
 }
 
 // [Id, Kind, Text, When, Who, Device, Version]: one Feedback tap (feedbackRow.ts).
@@ -180,6 +186,7 @@ export function createReader(
     // (a payroll run approve/revoke), App Filings (a filing recorded as done) or App Mileage Set (a mileage edit).
     async appendDecision(row: string[]): Promise<void> { return append(appendUrl(sheetId), row); },
     async appendSend(row: string[]): Promise<void> { return append(sendUrl(sheetId), row); },
+    async appendNewClient(row: string[]): Promise<void> { return append(newClientUrl(sheetId), row); },
     async appendApproval(row: string[]): Promise<void> { return append(approvalsUrl(sheetId), row); },
     async appendFiling(row: string[]): Promise<void> { return append(filingsUrl(sheetId), row); },
     async appendMileageSet(row: string[]): Promise<void> { return append(mileageSetUrl(sheetId), row); },

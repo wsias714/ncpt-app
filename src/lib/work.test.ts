@@ -14,7 +14,7 @@ const TODAY = "2030-03-15", NOW = Date.parse("2030-03-15T20:00:00Z");
 const PEOPLE: Who[] = ["Julie", "Wade"];
 const EMPTY: WorkInput = {
   today: TODAY, now: NOW, txs: [], latest: new Map(), invoices: [], deadlines: [], payroll: null, kits: [], closeBlockers: [],
-  upcoming: [], links: [], clients: [], answered: new Map(), outbox: [], outboxNote: "", matches: [], matchesFailed: false, onboarding: [], onboardingFailed: false,
+  upcoming: [], links: [], clients: [], noAddress: [], answered: new Map(), outbox: [], outboxNote: "", matches: [], matchesFailed: false, onboarding: [], onboardingFailed: false,
   requested: new Map(), askedAt: new Map(), requestedVisits: new Set(), marked: new Map(), matchAnswers: new Map(), filed: new Set(), approvalSent: null,
 };
 const build = (p: Partial<WorkInput>): Work => buildWork({ ...EMPTY, ...p });
@@ -64,6 +64,7 @@ describe("visits land in one part, Julie's", () => {
     ["an unlinked event just answered", { upcoming: [visit({ state: "UNLINKED", code: "" })], answered: new Map([["V-1", "LINK" as const]]), askedAt: new Map([["V-1", NOW]]) }, "waiting", "goout"],
     ["a prospect", { clients: [{ code: "Customer P", price: 200, prospect: true }], links: [{ key: "U-9", code: "Customer P", kind: "PROSPECT" as const, start: "2030-03-05T09:00-08:00", end: "2030-03-05T10:00-08:00" }] }, "waiting", "prospects"],
     ["a prospect call by someone now a client", { clients: [{ code: "Customer P", price: 200, prospect: false }], links: [{ key: "U-9", code: "Customer P", kind: "PROSPECT" as const, start: "2030-03-05T09:00-08:00", end: "2030-03-05T10:00-08:00" }] }, "closed", "linked"],
+    ["an appointment weeks ahead with no address", { noAddress: [{ code: "Customer A", start: "2030-04-20T09:00-07:00", onFile: true }] }, "needs", "outside"],
     ["a link in force", { links: [{ key: "U-1", code: "Customer A", kind: "LINK" as const, start: "2030-03-05T09:00-08:00", end: "2030-03-05T10:00-08:00" }] }, "closed", "linked"],
   ])("%s", (_n, p, part, group) => expect(at(only(p))).toEqual(["Julie", part, group]));
 

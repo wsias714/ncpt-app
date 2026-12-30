@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import type { CheckOff } from "../lib/filings.ts";
 import { mileageNote } from "../lib/mileage.ts";
 import { linkPayload } from "../lib/links.ts";
+import { BLANK_CLIENT, newClientProblem, type NewClient } from "../lib/newClient.ts";
 import type { MarkAction } from "../lib/outbox.ts";
 import { accountPickerOrder, approveQuestion, decisionProblem, IGNORE, isPending, money, NEW_PREFIX, rejection, type Account, type Tx } from "../lib/parse.ts";
 import type { PayrollRun, RunAmount } from "../lib/payroll.ts";
@@ -30,13 +31,14 @@ const CONFIRM_KEYS = ["gross", "fed_pit", "ca_pit", "sdi", "deferral", "match", 
 
 export interface SheetsProps {
   ask: Ask; accounts: Account[]; onClose: () => void;
-  onRequest: (a: Exclude<Ask, { k: "book" | "check" | "link" | "unlink" | "drop" }>) => Promise<void>;
+  onRequest: (a: Exclude<Ask, { k: "book" | "check" | "link" | "unlink" | "drop" | "newClient" }>) => Promise<void>;
+  onNewClient: (c: NewClient) => Promise<void>;
   onLink: (action: "LINK" | "SKIP" | "PROSPECT" | "DROP" | "UNLINK", key: string, payload: string) => Promise<void>;
   onCheckOff: (d: Deadline, mark: CheckOff, note: string) => Promise<void>;
   onBook: (tx: Tx, account: string, note: string) => Promise<void>;
 }
 
-export function Sheets({ ask, accounts, onClose, onRequest, onCheckOff, onBook, onLink }: SheetsProps) {
+export function Sheets({ ask, accounts, onClose, onRequest, onCheckOff, onBook, onLink, onNewClient }: SheetsProps) {
   const label = useLabel(), a = useActions();
   if (ask.k === "book") return <BookSheet tx={ask.tx} accounts={accounts} onSave={(account, note) => onBook(ask.tx, account, note)} onClose={onClose} />;
   if (ask.k === "check") return <CheckSheet d={ask.deadline} mark={ask.mark} onSave={(note) => onCheckOff(ask.deadline, ask.mark, note)} onClose={onClose} />;
@@ -51,6 +53,7 @@ export function Sheets({ ask, accounts, onClose, onRequest, onCheckOff, onBook, 
       </Sheet>
     );
   }
+  if (ask.k === "newClient") return <NewClientSheet onSave={onNewClient} onClose={onClose} />;
   if (ask.k === "drop") {
     return (
       <Sheet title={label(ask.code)} cta="Not going ahead" tone="record" onGo={() => onLink("DROP", ask.code, "")} onClose={onClose}>
@@ -170,7 +173,7 @@ function LinkSheet({ row, onSave, onClose }: { row: UpcomingRow; onSave: (action
           {group("Everyone else", byName.filter((c) => !c.prospect && c.price === null))}
         </select>
       </label>
-      {!who && <p className="quiet">Someone new who is not listed? Make their folder on the Clients drive. They show here within the hour.</p>}
+      {!who && <p className="quiet">Someone new who is not listed? <button type="button" className="line" onClick={() => a.ask({ k: "newClient" })}>Add a new client</button></p>}
       {client && (
         <label className="field">What was it?
           <select value={was} onChange={(e) => setWas(e.target.value === "call" ? "call" : "visit")}>
@@ -187,6 +190,34 @@ function LinkSheet({ row, onSave, onClose }: { row: UpcomingRow; onSave: (action
       <Q>{who === NOT_A_VISIT ? "Every entry with this calendar title is left out. You can undo it."
         : call ? "Nothing is billed for this call. They go on the Prospects list until you link their first visit. You can undo it."
         : "Every visit with this calendar title goes to them, and you can undo it. Nothing is emailed. A visit that ended in the last day and a half is drafted by itself."}</Q>
+    </Sheet>
+  );
+}
+
+/** A new client or prospect, saved to the client sheet in Julie's Google account. */
+function NewClientSheet({ onSave, onClose }: { onSave: (c: NewClient) => Promise<void>; onClose: () => void }) {
+  const [c, setC] = useState<NewClient>(BLANK_CLIENT);
+  const why = newClientProblem(c), prospect = c.stage === "Prospect";
+  const set = <K extends keyof NewClient>(k: K) => (e: { target: { value: string } }) => setC((now) => ({ ...now, [k]: e.target.value as NewClient[K] }));
+  const input = (k: keyof NewClient, text: string, type = "text", extra: Record<string, string> = {}) => (
+    <label className="field">{text}<input type={type} autoComplete="off" value={c[k]} onChange={set(k)} {...extra} /></label>
+  );
+  const pick = (k: keyof NewClient, text: string, options: [string, string][]) => (
+    <label className="field">{text}<select value={c[k]} onChange={set(k)}>{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
+  );
+  return (
+    <Sheet title="New client" cta="Save" disabled={!!why} why={why} onGo={() => onSave(c)} onClose={onClose}>
+      {input("first", "First name")}
+      {input("last", "Last name")}
+      {pick("stage", "Are they a client yet?", [["Client", "Yes"], ["Prospect", "Not yet: a prospect"]])}
+      {pick("billing", "Billing", [["Per visit", "Each visit"], ["Monthly", "Once a month"]])}
+      {input("price", prospect ? "Price quoted, if any" : "Price", "number", { inputMode: "decimal", min: "1", max: "9999" })}
+      {pick("per", "The price is per", [["Hour", "Hour"], ["Visit", "Visit"]])}
+      {pick("invoiceBy", "Invoice", [["Hand", "Handed over at the visit"], ["Email", "By email, after you approve it"]])}
+      {input("email", c.invoiceBy === "Email" ? "Email" : "Email, if you have it", "email")}
+      {input("phone", "Phone", "tel")}
+      {input("address", prospect ? "Home address, if you have it" : "Home address")}
+      <Q>This makes their folder and a row on the client sheet. Change anything later on that sheet. Nothing is sent to them.</Q>
     </Sheet>
   );
 }

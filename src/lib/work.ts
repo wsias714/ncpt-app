@@ -5,7 +5,7 @@
 import type { Deadline } from "./deadlines.ts";
 import { canCheckOff } from "./filings.ts";
 import { deadlinesForKit, failingTies, kitForDeadline, type Kit } from "./kits.ts";
-import type { AppLink, LinkClient } from "./links.ts";
+import type { AppLink, LinkClient, NoAddress } from "./links.ts";
 import type { OnboardingRow } from "./onboarding.ts";
 import { canApprove, notDone, type MarkAction, type OutboxItem, type OutboxRequest } from "./outbox.ts";
 import {
@@ -46,7 +46,7 @@ type Body =
   | { kind: "visit"; row: UpcomingRow; state: VisitState }
   | { kind: "mail"; number: string; code: string; amount: number; item: OutboxItem | null; visit?: UpcomingRow; state: MailState }
   | { kind: "draft"; invoice: ArItem; visit?: UpcomingRow; marked?: MarkAction }
-  | { kind: "address"; note: VisitNote }
+  | { kind: "address"; note: VisitNote; time: string; onFile: boolean }
   | { kind: "unlinked"; row: UpcomingRow; state: "ask" | "retry" | "saving" }
   | { kind: "linked"; link: AppLink; invoiced: string; undoing: boolean }
   | { kind: "prospect"; code: string; price: number | null; calls: AppLink[]; saved: boolean }
@@ -89,6 +89,7 @@ export interface WorkInput {
   marked: ReadonlyMap<string, MarkAction>; matchAnswers: ReadonlyMap<string, MatchChoice>;
   links: readonly AppLink[]; // calendar events answered in the app (App Links)
   clients: readonly LinkClient[]; // App Links: who can be linked, and who is still a prospect
+  noAddress: readonly NoAddress[]; // App Links: coming appointments with no address on the calendar
   answered: ReadonlyMap<string, "LINK" | "SKIP" | "PROSPECT" | "DROP" | "UNLINK">; // this session, by App Upcoming key
   filed: ReadonlySet<string>; approvalSent: { action: ApprovalAction; fingerprint: string } | null;
 }
@@ -136,13 +137,16 @@ function visitEntries(i: WorkInput, push: Push): void {
       default: push({ kind: "visit", row, state: "billed" }, { id, part: "closed", group: "billed", screens: ON_INVOICES });
     }
   });
-  const seen = new Set<string>();
-  for (const note of shown.flatMap((r) => r.visitNotes).filter(addressMissing)) {
-    const id = `address:${note.date}|${note.code}`;
-    if (seen.has(id)) continue;
-    seen.add(id);
-    push({ kind: "address", note }, { id, part: "needs", group: "outside", screens: ON_INVOICES });
+  // Missing addresses: the visits' own notes, plus every coming appointment the script checked (weeks ahead, and
+  // ones nobody has linked yet). One line per client and day; unlinked ones are told apart by their time.
+  const gaps = new Map<string, Extract<Body, { kind: "address" }>>();
+  for (const note of shown.flatMap((r) => r.visitNotes).filter(addressMissing)) gaps.set(`${note.date}|${note.code}`, { kind: "address", note, time: "", onFile: false });
+  for (const x of i.noAddress) {
+    const date = x.start.slice(0, 10), key = `${date}|${x.code || x.start}`;
+    const note = gaps.get(key)?.note ?? { date, code: x.code, over: false, filed: false, docId: "", blank: null, address: false };
+    gaps.set(key, { kind: "address", note, time: x.code ? "" : x.start, onFile: x.onFile });
   }
+  for (const [key, body] of [...gaps].sort((a, b) => a[0].localeCompare(b[0]))) push(body, { id: "address:" + key, part: "needs", group: "outside", screens: ON_INVOICES });
   for (const row of rows.filter((r) => r.state === "UNLINKED" && r.key && r.start).sort((a, b) => a.start.localeCompare(b.start))) {
     const said = i.answered.get(row.key), id = "unlinked:" + row.key;
     const failed = !!said && said !== "UNLINK" && notDone(i.askedAt.get(row.key), row.published, i.now);
