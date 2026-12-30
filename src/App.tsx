@@ -39,7 +39,7 @@ const SEARCH = window.location.search;
 
 // What the live region says once something is recorded. The item itself moves from Needs you to Waiting.
 const SAID: Record<Ask["k"], string> = {
-  create: "Requested. The invoice moved to Waiting.", send: "Approved. The email moved to Waiting and goes out within a minute.", closeout: "Closed out. The invoice moved to Waiting.",
+  create: "Requested. The invoice moved to Waiting.", send: "Approved. The email moved to Waiting and goes out within a minute.", closeout: "Closed without emailing. The invoice moved to Waiting.",
   mark: "Recorded. The invoice moved to Waiting.", match: "Recorded. The deposit moved to Waiting.", check: "Recorded. The deadline moved to Closed.", run: "Recorded. The payroll run updates within the hour.", book: "Saved. The line moved to Waiting.",
 };
 
@@ -263,6 +263,8 @@ export function App() {
     const to = land && (document.querySelector<HTMLElement>(`[data-at~="${land}"]`) ?? document.querySelector<HTMLElement>(".fence"));
     if (!to) { window.scrollTo({ top: 0, behavior: "instant" }); return; }
     for (let el: HTMLElement | null = to; el; el = el.parentElement) if (el instanceof HTMLDetailsElement) el.open = true;
+    const fold = to.querySelector<HTMLDetailsElement>("details.theirs");
+    if (fold) fold.open = true;
     to.scrollIntoView({ behavior: "instant" });
   }, [screen, land]);
   // A link that leaves its screen takes the focus with it: put it on the page, not nowhere.

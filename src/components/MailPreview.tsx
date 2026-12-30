@@ -23,7 +23,7 @@ export function MailPreview({ e, item: i, onBack }: { e: EntryOf<"mail">; item: 
     <article className="preview" aria-label={`Email for invoice ${i.number}`}>
       <button type="button" className="back" onClick={onBack}>All invoices</button>
       {hers && <p className="quiet">For Julie</p>}
-      <h1 className="t-lead">{label(i.code)}</h1>
+      <h1 className={"t-lead" + (label(i.code).length > 28 ? " long" : "")}>{label(i.code)}</h1>
       <div className="amt">{money(i.total)}</div>
       <p className="say">
         Invoice {i.number}{i.due && `, due ${dueDay(i)}`}. {lines.map((l) => [l.what, l.how].filter(Boolean).join(", ")).join("; ")}{lines.length > 0 && "."}
@@ -48,7 +48,7 @@ export function MailPreview({ e, item: i, onBack }: { e: EntryOf<"mail">; item: 
       </div>
       <div className="apart">
         <p className="t-small quiet">Paying in person instead?</p>
-        <Act kind="line" onClick={() => a.ask({ k: "closeout", item: i })}>No email: close out with the deposit</Act>
+        <Act kind="line" onClick={() => a.ask({ k: "closeout", item: i })}>Close without emailing</Act>
       </div>
     </article>
   );

@@ -49,7 +49,7 @@ function Numbers({ m, go }: { m: Model; go: (s: Screen) => void }) {
         </div>
         <div>
           <div className="ledger">
-            <Sum label="Cash" value={money(s.cash)} /><Sum label="Owed to us" value={money(s.ar)} /><Sum label="Card owed" value={money(s.cardOwed)} />
+            <Sum label="Cash" value={money(s.cash)} /><Sum label="Owed to us, per the books" value={money(s.ar)} /><Sum label="Card owed" value={money(s.cardOwed)} />
             <Sum label={`Mileage owed${s.mileageDue ? `, pay by ${/^\d{4}-/.test(s.mileageDue) ? md(s.mileageDue) : s.mileageDue}` : ""}`} value={money(s.mileageOwed)} />
             <Sum label="Payroll still owed" value={money(s.payrollLiab)} /><Sum label="Paid to us, last 30 days" value={money(inv.paid30Total)} />
           </div>

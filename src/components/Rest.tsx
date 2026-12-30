@@ -25,7 +25,7 @@ export function Row({ name, right, detail, end, late, more, children }: RowProps
   return <li>{children ? <details><summary>{body}</summary><div className="more">{children}</div></details> : body}</li>;
 }
 
-const REQUEST_WORDS = { sending: "sends within a minute", closing: "closed out. The draft is discarded within a minute", nopreview: "drafted; tap Refresh for the preview" } as const;
+const REQUEST_WORDS = { sending: "sends within a minute", closing: "closed without emailing. The draft is discarded within a minute", nopreview: "drafted; tap Refresh for the preview" } as const;
 const MARKED = { MARK_ISSUED: "Marked issued. It moves in about a minute", MARK_SENT: "Marked sent. It moves in about a minute", VOID: "Voided. It moves in about a minute" } as const;
 
 function SendingRow({ e }: { e: EntryOf<"mail"> }) {
@@ -74,7 +74,7 @@ function WaitRow({ e }: { e: Entry }) {
       if (e.state === "coming") return <Row name={name} right={amt} detail={`${comingWhen(r, a.today)}, ${billingLabel(r.billing)}`} end="Not started" more={note} />;
       if (e.state === "wave") return <Row name={name} right={amt} detail={`${comingWhen(r, a.today)}, bill in Wave`} end={r.start.slice(0, 10) > a.today ? "Not started" : ""} more={note.replace(/^Before the start date: bill in Wave\.$/i, "")} />;
       if (e.state === "requested") return <Row name={name} right={amt} more={`Requested. The draft appears ${handOver(r) ? "within about 15 minutes" : "in about a minute"}; tap Refresh`} />;
-      if (e.state === "nokey") return <Row name={name} right={amt} detail={comingWhen(r, a.today)} end="Tap Refresh" more="This visit is missing its key, so it cannot be invoiced yet." />;
+      if (e.state === "nokey") return <Row name={name} right={amt} detail={comingWhen(r, a.today)} end="Tap Refresh" more="This visit cannot be invoiced yet. Tap Refresh." />;
       return <Row name={name} right={amt} more={`${r.number ? `Invoice ${r.number}` : "Invoice"} drafted; tap Refresh`} />;
     }
     case "mail": return <SendingRow e={e} />;

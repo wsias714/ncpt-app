@@ -195,7 +195,7 @@ function Item({ e, lead, current, screen }: { e: Entry; lead: boolean; current?:
     return (
       <div className="lead">
         {x.when && <div className={left !== null && left < 0 ? "late" : "quiet"}>{left !== null && left < 0 ? "" : "Due "}{dayLabel(x.when.iso)}{left !== null && `, ${left < 0 ? distance(left) : left <= 1 ? distance(left).toLowerCase() : "in " + distance(left)}`}</div>}
-        <h3 className="t-lead">{x.name}</h3>
+        <h3 className={"t-lead" + (String(x.name).length > 28 ? " long" : "")}>{x.name}</h3>
         {x.amt && <div className="amt">{x.amt}</div>}
         <p className="say">{x.say}</p>
         {x.extra}

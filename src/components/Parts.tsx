@@ -60,12 +60,18 @@ export function Theirs({ v, screen, cleared, top, children, noClosed, current }:
   if (v.empty && !children) return null;
   return (
     <FenceBox who={v.who}>
-      {top}<NeedsList v={v} screen={screen} current={current} />
-      {v.needs.length === 0 && !v.failures.length && !top && <p className="none">Nothing needs {v.who}.</p>}
-      <div className="folds">
-        <Fold at="waiting" title={"Waiting" + (v.late ? `, ${v.late} late` : "")} n={v.waiting.length}><WaitingList list={v.waiting} screen={screen} failures={v.failures} cleared={cleared} /></Fold>
-        {!noClosed && <Fold at="closed" title="Closed" n={v.closed.length}><ClosedList list={v.closed} screen={screen} /></Fold>}
-      </div>
+      {top}
+      {!v.empty && (
+        <details className="theirs" open={v.failures.length > 0 || undefined}>
+          <summary className="fold"><span>{v.who}'s list</span><span className="quiet">{v.needs.length}</span></summary>
+          <NeedsList v={v} screen={screen} current={current} />
+          {v.needs.length === 0 && !v.failures.length && !top && <p className="none">Nothing needs {v.who}.</p>}
+          <div className="folds">
+            <Fold at="waiting" title={"Waiting" + (v.late ? `, ${v.late} late` : "")} n={v.waiting.length}><WaitingList list={v.waiting} screen={screen} failures={v.failures} cleared={cleared} /></Fold>
+            {!noClosed && <Fold at="closed" title="Closed" n={v.closed.length}><ClosedList list={v.closed} screen={screen} /></Fold>}
+          </div>
+        </details>
+      )}
       {children}
     </FenceBox>
   );

@@ -527,3 +527,4 @@ fieldset.field { border: 0; padding: 0; margin: var(--s4) 0 0; }
 @media (min-width: 1000px) { .pane .preview { padding-top: var(--s7); } }
 .yoy thead td { border: 0; }
 body > .unseen { top: 0; left: 0; }
+h1.t-lead.long, h3.t-lead.long { font-size: 32px; line-height: 1.12; }

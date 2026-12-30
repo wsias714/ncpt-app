@@ -57,6 +57,7 @@ export function Sheets({ ask, accounts, onClose, onRequest, onCheckOff, onBook }
       return (
         <Sheet title={label(i.code)} cta="Send now" {...p}>
           <p>Send invoice {i.number} to <b>{i.to}</b>{i.cc && <>, with a copy to <b>{i.cc}</b></>}?</p>
+          <p className="quiet">Subject: {i.subject}</p>
           <div className="ledger">
             {lineItems(i.lines).map((l, n) => <Sum key={n} label={l.what} value={l.how} />)}
             <Sum label={`Total${i.due ? `, due ${dueDay(i)}` : ""}`} value={money(i.total)} cls="sum" />
@@ -66,8 +67,8 @@ export function Sheets({ ask, accounts, onClose, onRequest, onCheckOff, onBook }
       );
     }
     case "closeout": return (
-      <Sheet title={label(ask.item.code)} cta="Close out" {...p}>
-        <p>Close out invoice {ask.item.number} for {money(ask.item.total)} without emailing?</p>
+      <Sheet title={label(ask.item.code)} cta="Close without emailing" {...p}>
+        <p>Close invoice {ask.item.number} for {money(ask.item.total)} without emailing it?</p>
         <Q>It counts as issued and waits for the deposit to match. The email draft is discarded.</Q>
       </Sheet>
     );

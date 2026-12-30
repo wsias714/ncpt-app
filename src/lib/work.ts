@@ -112,8 +112,6 @@ function visitEntries(i: WorkInput, push: Push): void {
   shown.forEach((row, n) => {
     const id = "visit:" + (row.key || `${row.code}|${row.start}|${n}`);
     const isToday = !isMonthly(row) && visitDate(row) === i.today;
-    // Today's own visits are listed at the top of Today, so its Waiting leaves them out.
-    const coming = isToday ? (["ar"] as const) : ON_INVOICES;
     switch (row.state) {
       case "READY": {
         const asked = !!row.key && i.requestedVisits.has(row.key);
@@ -123,8 +121,8 @@ function visitEntries(i: WorkInput, push: Push): void {
         else push({ kind: "visit", row, state: failed ? "retry" : "create" }, { id, part: "needs", group: isToday && handOver(row) ? "visitToday" : "visits", screens: ON_INVOICES });
         break;
       }
-      case "UPCOMING": push({ kind: "visit", row, state: isMonthly(row) ? "month" : "coming" }, { id, part: "waiting", group: "visit", screens: coming }); break;
-      case "WAVE": push({ kind: "visit", row, state: "wave" }, { id, part: "waiting", group: "visit", screens: coming }); break;
+      case "UPCOMING": push({ kind: "visit", row, state: isMonthly(row) ? "month" : "coming" }, { id, part: "waiting", group: "visit", screens: ON_INVOICES }); break;
+      case "WAVE": push({ kind: "visit", row, state: "wave" }, { id, part: "waiting", group: "visit", screens: ON_INVOICES }); break;
       case "DRAFTED":
         // Shown once, as its email or its draft; on its own only while neither has reached the app.
         if (!row.number || !known.has(row.number)) push({ kind: "visit", row, state: "drafted" }, { id, part: "waiting", group: "goout", screens: ON_INVOICES });
@@ -152,7 +150,7 @@ function invoiceEntries(i: WorkInput, push: Push): void {
     emailed.add(item.number);
     const x = { number: item.number, code: item.code, amount: item.total, item };
     if (item.status === "SENT") {
-      push({ kind: "mail", ...x, state: "sent" }, { id: "sent:" + item.number, part: "closed", group: "emails", screens: ["ar"] });
+      push({ kind: "mail", ...x, state: "sent" }, { id: "sent:" + item.number, part: "closed", group: "emails", screens: ON_INVOICES });
       continue;
     }
     const asked = i.requested.get(item.number);
@@ -360,7 +358,7 @@ export function fenceLines(v: View): FenceLine[] {
     line("visits", "Visits to invoice", "ar", v.needs, "visitToday", "visits"), line("mails", "Invoice emails to approve", "ar", v.needs, "mails"),
     line("drafts", "Drafts with no email", "ar", v.needs, "drafts"), line("outside", "Calendar fixes", "ar", v.needs, "outside"),
     line("payment", "Waiting for payment", "ar", v.waiting, "payment"), line("goout", "Invoices going out", "ar", v.waiting, "goout"),
-    line("visit", "Visits coming up", "ar", v.waiting, "visit"), line("closed", "Paid or already invoiced", "ar", v.closed),
+    line("visit", "Visits coming up", "ar", v.waiting, "visit"), line("closed", "Sent, paid or invoiced", "ar", v.closed),
   ] : [
     line("run", "Payroll run and payments", "payroll", v.needs, "run", "legs"), line("deadlines", "Deadlines late or due this week", "deadlines", v.needs, "deadlines"),
     line("kits", "Filing kits to check", "kits", v.needs, "kits"), line("deposits", "Deposits to OK", "ar", v.needs, "deposits"),

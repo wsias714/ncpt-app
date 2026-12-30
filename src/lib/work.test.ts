@@ -73,9 +73,9 @@ describe("visits land in one part, Julie's", () => {
     const w = build({ upcoming: [visit({ state: "UPCOMING", start: "2030-03-16T09:00-08:00", visitNotes: [note, note] })] });
     expect(w.entries.map((e) => [e.kind, e.part])).toEqual([["visit", "waiting"], ["address", "needs"]]);
   });
-  it("today's own coming visits are in the agenda, not in Today's Waiting", () => {
+  it("today's own coming visits are in the agenda and in Waiting, so Today and Invoices count the same", () => {
     const upcoming = [visit({ state: "UPCOMING" })];
-    expect(view(build({ upcoming }), "Julie", "today").waiting).toHaveLength(0);
+    expect(view(build({ upcoming }), "Julie", "today").waiting).toHaveLength(1);
     expect(view(build({ upcoming }), "Julie", "ar").waiting).toHaveLength(1);
     expect(agenda(upcoming, TODAY)).toEqual([{ time: `${TODAY}T09:00-08:00`, codes: ["Customer A"] }]);
   });
