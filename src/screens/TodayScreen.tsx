@@ -43,12 +43,13 @@ function Numbers({ m, go }: { m: Model; go: (s: Screen) => void }) {
           <PeriodTabs value={period} onChange={setPeriod} />
           {win.empty ? <p className="t-name none">{period === "1M" ? "Nothing booked yet this month" : "No data for this period"}</p> : (
             <>
-              <div className={"figure" + (t.net < 0 ? " late" : "")}>{money(t.net)}</div>
-              <p className="quiet tight">Profit, {period === "1M" ? "this month so far" : win.label[0].toLowerCase() + win.label.slice(1)}, cash basis. Before owner pay: {money(t.beforeOwnerPay)} (net wages {money(t.netWages)}, 401k {money(t.k401)}).</p>
+              <div className={"figure" + (t.beforeOwnerPay < 0 ? " late" : "")}>{money(t.beforeOwnerPay)}</div>
+              <p className="quiet tight">Earnings before owner pay, {period === "1M" ? "this month so far" : win.label}, cash basis, with payroll and other taxes taken out.</p>
+              <p className="t-small quiet tight">Accounting profit after owner pay: {money(t.net)} (net wages {money(t.netWages)}, 401k match {money(t.k401)}).</p>
               {swing && <p className="t-small quiet tight">{swing}</p>}
             </>
           )}
-          <ProfitChart points={profitPoints(m.monthly, asOf, period)} title="Monthly profit before and after owner pay" />
+          <ProfitChart points={profitPoints(m.monthly, asOf, period)} title="Monthly earnings before owner pay" />
         </div>
         <div>
           <div className="ledger">
@@ -85,8 +86,8 @@ export function TodayScreen({ m, who, work, rows, plan }: { m: Model; who: Who; 
     <>
       <div className="head">
         <h1 className="t-day">{longDay(a.today)}</h1>
-        {m.monthly.length > 0 && (tab === "months" ? <p className="earned quiet">{money(earned)} earned in {year}</p>
-          : <button type="button" className="line earned" onClick={() => setTab("months")}>{money(earned)} earned in {year}</button>)}
+        {m.monthly.length > 0 && (tab === "months" ? <p className="earned quiet">{money(earned)} received in {year}</p>
+          : <button type="button" className="line earned" onClick={() => setTab("months")}>{money(earned)} received in {year}</button>)}
         <TextTabs label="Show" value={tab} onChange={setTab} options={TABS} />
       </div>
       {tab === "today" && rows === null && !day && <div className="head"><p className="late">Today's visits could not load. Tap Refresh.</p></div>}

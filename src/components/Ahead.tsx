@@ -63,10 +63,10 @@ export function Months({ clients, monthly, rows }: { clients: ClientRow[]; month
           <dl className="totals">
             <div><dt>Visits</dt><dd>{t.visits}</dd></div>
             <div><dt>Hours</dt><dd>{hoursText(t.hours)}</dd></div>
-            <div><dt>Earned</dt><dd>{money(t.income)}</dd></div>
+            <div><dt>Received</dt><dd>{money(t.income)}</dd></div>
           </dl>
           <table>
-            <thead><tr><th scope="col">Month</th><th scope="col">Visits</th><th scope="col">Hours</th><th scope="col">Earned</th></tr></thead>
+            <thead><tr><th scope="col">Month</th><th scope="col">Visits</th><th scope="col">Hours</th><th scope="col">Received</th></tr></thead>
             <tbody>{lines.map((l) => (
               <tr key={l.month}>
                 <th scope="row">{monthName(l.month)}{l.open > 0 && <small>{l.open} not invoiced yet</small>}</th>

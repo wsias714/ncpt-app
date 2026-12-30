@@ -631,7 +631,7 @@ export function profitPoints(monthly: MonthRow[], asOf: string, p: Period): Prof
 /** A quarterly payroll month in a short window makes single months swing: say so. */
 export function payrollSwingNote(rows: MonthRow[], p: Period): string {
   const short = p === "1M" || (p === "YTD" && rows.length < 3); // 3M and up are not short by design
-  return short && rows.some((r) => r.netWages > 0) ? "Payroll is paid quarterly, so single months swing; use 3M or longer." : "";
+  return short && rows.some((r) => r.netWages > 0) ? "Payroll taxes land quarterly, so single months swing; use 3M or longer." : "";
 }
 
 // Years that have monthly rows, newest first.

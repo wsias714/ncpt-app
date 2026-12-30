@@ -317,7 +317,7 @@ describe("profit windows (3M, 6M, 12M are full months; 1M is the open month)", (
   it("notes the quarterly payroll swing only for a window under 3 months that holds wages", () => {
     const monthly = [...base, row("2026-11", 350)];
     expect(payrollSwingNote(periodMonths(monthly, "2026-10-10", "1M"), "1M")).toBe(""); // October holds no wages
-    expect(payrollSwingNote([row("2026-09", -1, 700, 21)], "1M")).toBe("Payroll is paid quarterly, so single months swing; use 3M or longer.");
+    expect(payrollSwingNote([row("2026-09", -1, 700, 21)], "1M")).toBe("Payroll taxes land quarterly, so single months swing; use 3M or longer.");
     expect(payrollSwingNote(periodMonths(monthly, "2026-12-01", "YTD").slice(-2), "YTD")).toBe("");
     expect(payrollSwingNote([row("2026-08", 1, 100), row("2026-09", 1, 100)], "YTD")).not.toBe(""); // January to February of a young year
     expect(payrollSwingNote([row("2026-09", -1, 700)], "3M")).toBe(""); // a short 3M is a short ledger, not a short window

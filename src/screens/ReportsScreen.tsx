@@ -156,8 +156,8 @@ function Trends({ m }: { m: Model }) {
       {picked.length < 2 && <p className="t-small quiet tight">Showing the last two months, so there is something to draw.</p>}
       <div className="charts">
         <BarChart title="Income and expense by month" labels={labels} series={[{ name: "Income", color: ink, values: rows.map((r) => r.income) }, { name: "Expense", color: sea, values: rows.map((r) => r.expense) }]} />
-        <BarChart title="Net profit by month, cash" labels={labels} series={[{ name: "Net cash", color: ink, values: rows.map((r) => r.netCash) }]} />
-        <BarChart title="Net profit before owner pay, cash" labels={labels} series={[{ name: "Before owner pay", color: ink, values: rows.map((r) => beforeOwnerPay(r.netCash, r.netWages + r.k401) ?? 0) }]} />
+        <BarChart title="Earnings before owner pay by month, cash" labels={labels} series={[{ name: "Before owner pay", color: ink, values: rows.map((r) => beforeOwnerPay(r.netCash, r.netWages + r.k401) ?? 0) }]} />
+        <BarChart title="Accounting profit by month, cash" labels={labels} series={[{ name: "Net cash", color: ink, values: rows.map((r) => r.netCash) }]} />
         <LineChart title="Cash and owed to us at month end" labels={labels} series={[{ name: "Cash", color: ink, values: rows.map((r) => r.cashEnd) }, { name: "Owed to us", color: sea, values: rows.map((r) => r.arEnd) }]} />
       </div>
     </Layout>
