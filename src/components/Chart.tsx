@@ -98,6 +98,9 @@ export function ProfitChart({ points, title }: { points: ProfitPoint[]; title: s
   const hasOpen = points[last].open, solidEnd = hasOpen ? last - 1 : last; // the last complete month
   const pts = (from: number, to: number) => points.slice(from, to + 1).map((p, k) => `${x(from + k).toFixed(1)},${y(p.before).toFixed(1)}`).join(" ");
   const every = Math.max(1, Math.ceil(40 / gap)), shown = sel === null ? null : points[sel];
+  // The first value sits on the side the line does not leave by, so the line never runs through it.
+  const y0 = y(points[0].before), under = y0 + 20;
+  const firstY = points[1].before > points[0].before && under < CH - P.b && !(y0 < y(0) && under > y(0)) ? under - 2 : y0 - 10;
   return (
     <figure className="profit" ref={ref}>
       {full > 0 && (
@@ -110,7 +113,7 @@ export function ProfitChart({ points, title }: { points: ProfitPoint[]; title: s
             {hasOpen && <polyline points={pts(solidEnd, last)} strokeDasharray="4 4" />}
             {(hasOpen || shown) && points.map((p, i) => (i === last && hasOpen) || i === sel ? <circle key={i} cx={x(i)} cy={y(p.before)} r="3.5" fill={p.open ? "var(--paper)" : "var(--ink)"} /> : null)}
           </g>
-          <text x={0} y={y(points[0].before) - 10}>{short(points[0].before)}</text>
+          <text x={0} y={firstY}>{short(points[0].before)}</text>
           <text x={x(last) + 8} y={y(points[last].before) + 5}>{short(points[last].before)}</text>
           {points.map((p, i) => (last - i) % every === 0 && <text key={p.month} x={i === 0 ? 0 : x(i)} y={CH - 10} textAnchor={i === 0 ? "start" : "middle"}>{mon(p.month)}</text>)}
           {points.map((p, i) => <rect key={"hit" + p.month} x={x(i) - gap / 2} y={0} width={gap} height={CH} fill="transparent" onMouseEnter={() => setSel(i)} onClick={() => setSel(i)} />)}

@@ -14,7 +14,7 @@ describe("the week planner", () => {
     const day = planDay(p, "2030-03-18")!;
     expect(day.stops.map((s) => s.codes)).toEqual([["Customer D", "Customer BL"], ["Customer B"]]);
     expect(dayTotal(day)).toEqual({ stops: 2, miles: 53.4, minutes: 108, whole: true });
-    expect(totalWords(dayTotal(day))).toBe("53.4 mi, 1 h 48 min driving");
+    expect(totalWords(dayTotal(day))).toBe("53.4\u00a0mi, 1\u00a0h\u00a048\u00a0min driving");
   });
   it("flags a gap shorter than the drive and an overlap, ignoring a cancelled stop", () => {
     const day = planDay(plan(row("2030-03-18", "10:00", "11:00", "Customer A", "VISIT", "10", "4"),
@@ -24,7 +24,7 @@ describe("the week planner", () => {
   });
   it("says a total is a floor when a drive is unknown", () => {
     const day = planDay(plan(row("2030-03-18", "09:00", "10:00", "Customer A", "VISIT", "", "", "NO_ADDRESS"), row("2030-03-18", "", "", "", "HOME", "20", "8")), "2030-03-18")!;
-    expect(totalWords(dayTotal(day))).toBe("at least 8 mi, 20 min driving");
+    expect(totalWords(dayTotal(day))).toBe("at least 8\u00a0mi, 20\u00a0min driving");
   });
   it("covers only the days the script has published, so a stale plan is not read as an empty day", () => {
     const p = plan(row("2030-03-18", "09:00", "10:00", "Customer A"));

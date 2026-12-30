@@ -91,5 +91,6 @@ export const driveWords = (d: Drive): string => `${driveTime(d.minutes)}, ${d.mi
 /** "34.5 mi, 1 h 20 min driving", or "" when no drive is known. */
 export function totalWords(t: DayTotal): string {
   if (!t.minutes && !t.miles) return "";
-  return `${t.whole ? "" : "at least "}${t.miles} mi, ${driveTime(t.minutes)} driving`;
+  // The figures keep their units on one line (no-break spaces).
+  return `${t.whole ? "" : "at least "}${t.miles}\u00a0mi, ${driveTime(t.minutes).replaceAll(" ", "\u00a0")} driving`;
 }
