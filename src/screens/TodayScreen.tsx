@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useActions } from "../components/actions.ts";
 import { Months, Week } from "../components/Ahead.tsx";
+import { DayPlan } from "../components/DayPlan.tsx";
 import { ProfitChart } from "../components/Chart.tsx";
 import { useLabel } from "../components/NamesContext.tsx";
 import { FixRow, NeedsList } from "../components/Needs.tsx";
@@ -14,6 +15,7 @@ import { invoiceStats, money, payrollSwingNote, periodWindow, profitPoints, tota
 import { blockerWords, clockWords, longDay, monthWords, plural, shortDay, stop, timeOf } from "../lib/say.ts";
 import { dayShort, isMonthly, md, type UpcomingRow } from "../lib/upcoming.ts";
 import { agenda, fenceLines, leadOf, otherLane, view, type Work } from "../lib/work.ts";
+import { dayTotal, planDay, totalWords, type Plan } from "../lib/week.ts";
 import type { Who } from "../lib/who.ts";
 
 /** What comes next when nothing needs you: Julie's next visit, Wade's next deadline. */
@@ -72,11 +74,12 @@ function Numbers({ m, go }: { m: Model; go: (s: Screen) => void }) {
 type Tab = "today" | "week" | "months";
 const TABS = [["today", "Today"], ["week", "Week ahead"], ["months", "Months"]] as const;
 
-export function TodayScreen({ m, who, work, rows }: { m: Model; who: Who; work: Work; rows: UpcomingRow[] | null }) {
+export function TodayScreen({ m, who, work, rows, plan }: { m: Model; who: Who; work: Work; rows: UpcomingRow[] | null; plan: Plan | null }) {
   const label = useLabel(), a = useActions();
   const [tab, setTab] = useState<Tab>("today");
   const year = (m.summary.asOf || a.today).slice(0, 4);
   const earned = totals(periodWindow(m.monthly, m.summary.asOf || a.today, "YTD").rows).income;
+  const day = planDay(plan, a.today), driving = day ? totalWords(dayTotal(day)) : "";
   const visits = agenda(rows ?? [], a.today), mine = view(work, who, "today"), theirs = view(work, otherLane(who), "today"), lines = fenceLines(theirs);
   const head = (
     <>
@@ -86,8 +89,9 @@ export function TodayScreen({ m, who, work, rows }: { m: Model; who: Who; work: 
           : <button type="button" className="line earned" onClick={() => setTab("months")}>{money(earned)} earned in {year}</button>)}
         <TextTabs label="Show" value={tab} onChange={setTab} options={TABS} />
       </div>
-      {tab === "today" && rows === null && <div className="head"><p className="late">Today's visits could not load. Tap Refresh.</p></div>}
-      {tab === "today" && visits.length > 0 && (
+      {tab === "today" && rows === null && !day && <div className="head"><p className="late">Today's visits could not load. Tap Refresh.</p></div>}
+      {tab === "today" && day && day.stops.length > 0 && <div className="today-plan">{driving && <p className="t-small quiet">{driving}</p>}<DayPlan day={day} label="Visits today" /></div>}
+      {tab === "today" && !day && visits.length > 0 && (
         <ul className="agenda" aria-label="Visits today">{visits.map((v, n) => <li key={n}><span>{timeOf(v.time)}</span><span>{v.codes.map(label).join(", ")}</span></li>)}</ul>
       )}
     </>
@@ -99,7 +103,7 @@ export function TodayScreen({ m, who, work, rows }: { m: Model; who: Who; work: 
     return (
       <div className="solo">
         {head}
-        <div className="zone ahead">{tab === "week" ? <Week rows={rows} work={work} who={who} /> : <Months clients={m.clients} monthly={m.monthly} rows={rows} />}</div>
+        <div className="zone ahead">{tab === "week" ? <Week rows={rows} plan={plan} work={work} who={who} /> : <Months clients={m.clients} monthly={m.monthly} rows={rows} />}</div>
       </div>
     );
   }

@@ -21,6 +21,7 @@ import { ONBOARDING_TAB } from "./onboarding.ts";
 import { OUTBOX_TAB, SEND_TAB } from "./outbox.ts";
 import { APPROVALS_TAB } from "./payroll.ts";
 import { UPCOMING_TAB } from "./upcoming.ts";
+import { WEEK_TAB } from "./week.ts";
 import type { Who } from "./who.ts";
 
 // Set at build time (repo variable VITE_SHEET_ID, or .env.local); deliberately not in the source.
@@ -182,6 +183,8 @@ export function createReader(
     async readMileage(): Promise<Grid | null> { return readGenerated(MILEAGE_TAB); },
     // Who a calendar event can be linked to, and the links in force (codes only).
     async readLinks(): Promise<Grid | null> { return readGenerated(LINKS_TAB); },
+    // The next days as stops with drive times (codes only).
+    async readWeek(): Promise<Grid | null> { return readGenerated(WEEK_TAB); },
     // Writes: one appended row on App Decisions (a booking), App Send (an invoice approval), App Approvals
     // (a payroll run approve/revoke), App Filings (a filing recorded as done) or App Mileage Set (a mileage edit).
     async appendDecision(row: string[]): Promise<void> { return append(appendUrl(sheetId), row); },

@@ -184,6 +184,15 @@ details[open] > .fold::after { content: "Hide"; }
 .tick::before { content: ""; display: inline-block; width: 11px; height: 6px; border: solid currentColor; border-width: 0 0 1.5px 1.5px; transform: rotate(-45deg) translate(2px, -3px); margin-right: 8px; }
 
 /* Today's visits, and the other person's list */
+.plan { margin-top: var(--s2); list-style: none; padding: 0; }
+.plan-drive { padding: var(--s2) 0 var(--s2) calc(92px + var(--s3)); font-size: 14px; color: var(--ink-2); }
+.plan-drive .late { display: block; color: var(--lacquer); }
+.plan-stop { display: grid; grid-template-columns: 92px 1fr; gap: var(--s3); padding: var(--s3) 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.plan-time, .plan-with { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.plan small { display: block; font-size: 14px; color: var(--ink-2); }
+.plan-stop.gone .plan-time > span, .plan-stop.gone .plan-with > span { text-decoration: line-through; color: var(--ink-2); }
+.today-plan { padding: 0 var(--gutter) var(--s5); }
+.wait > li.prospect > .line { margin-bottom: var(--s3); }
 .agenda { padding: 0 var(--gutter) var(--s5); }
 .agenda li { display: grid; grid-template-columns: 84px 1fr; gap: var(--s3); padding: 6px 0; align-items: baseline; }
 .agenda li > :first-child { color: var(--ink-2); }

@@ -5,7 +5,7 @@ import { failingTies } from "../lib/kits.ts";
 import { matchCardState, money } from "../lib/parse.ts";
 import { copyAmount } from "../lib/payroll.ts";
 import { bankWords, bookingTarget, cap, clockWords, comingWhen, deadlineWords, distance, legLabel, methodWords, monthNotes, monthSoFar, owedDetail, owedWords, plural, scriptNote, shortDay, stop } from "../lib/say.ts";
-import { billingLabel, dayShort, md, timeRange } from "../lib/upcoming.ts";
+import { billingLabel, dayShort, md, monthName, timeRange } from "../lib/upcoming.ts";
 import { handOver, type ClosedGroup, type Entry, type EntryOf, type Failure, type Group, type WaitingGroup, type WorkScreen } from "../lib/work.ts";
 import { useActions } from "./actions.ts";
 import { useLabel } from "./NamesContext.tsx";
@@ -66,7 +66,7 @@ function WaitRow({ e }: { e: Entry }) {
       if (e.state === "month") {
         const check = monthNotes(r.visitNotes).toCheck;
         return (
-          <Row name={name} right={amt} detail={`${monthSoFar(r)} so far, monthly${check ? `. ${plural(check, "note")} to check` : ""}`} end={`Bills ${md(r.readyAt || r.end)}`} more={note}>
+          <Row name={name} right={amt} detail={`${monthName(r.invoiceDate || r.start)}, monthly: ${monthSoFar(r)} so far${check ? `. ${plural(check, "note")} to check` : ""}`} end={`Bills ${md(r.readyAt || r.end)}`} more={note}>
             {r.visitNotes.length > 0 && <MonthRows notes={r.visitNotes} code={r.code} />}
           </Row>
         );
@@ -81,14 +81,21 @@ function WaitRow({ e }: { e: Entry }) {
     case "unlinked": return <Row name={`${dayShort(e.row.start)}, ${timeRange(e.row.start, e.row.end)}`} more="Saved. It shows as a visit, or goes away, in about a minute; tap Refresh" />;
     case "prospect": {
       const name = label(e.code), calls = e.calls.map((l) => dayShort(l.start)).join(", ");
+      const row = (
+        <div className="wrow">
+          <span>{name}</span><span className="nowrap">{e.price === null ? "" : `${money(e.price)}/h quoted`}</span>
+          <span className="t-small wide">{e.saved ? "Saved; tap Refresh in a minute" : calls ? `Called ${calls}` : "Prospect"}</span>
+        </div>
+      );
+      if (e.saved) return <li>{row}</li>;
       return (
-        <Row name={name} detail={calls ? `Called ${calls}` : "Prospect"} end={e.price === null ? "" : `${money(e.price)}/h quoted`}
-          more={e.saved ? "Saved; tap Refresh in a minute" : "When they book, put the visit on the calendar, then pick them under Calendar visits to link. That starts billing."}>
-          {!e.saved && <div className="acts">
-            {e.calls.map((l) => <button key={l.key} type="button" className="line" onClick={() => a.ask({ k: "unlink", link: l })}>Undo {dayShort(l.start)}</button>)}
-            <button type="button" className="line" onClick={() => a.ask({ k: "drop", code: e.code })} aria-label={`${name} is not going ahead`}>Not going ahead</button>
-          </div>}
-        </Row>
+        <li className="prospect">
+          <details><summary>{row}</summary><div className="more">
+            <p>When they book, put the visit on the calendar, then pick them under Calendar visits to link. That starts billing.</p>
+            {e.calls.length > 0 && <div className="acts">{e.calls.map((l) => <button key={l.key} type="button" className="line" onClick={() => a.ask({ k: "unlink", link: l })}>Undo {dayShort(l.start)}</button>)}</div>}
+          </div></details>
+          <button type="button" className="line" onClick={() => a.ask({ k: "drop", code: e.code })} aria-label={`Archive ${name}`}>Archive</button>
+        </li>
       );
     }
     case "draft": return <Row name={label(e.invoice.code)} right={money(e.invoice.amount)} detail={`Invoice ${e.invoice.number}`} more={e.marked && MARKED[e.marked]} />;

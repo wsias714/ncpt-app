@@ -10,7 +10,7 @@ import { clientIdConfigured, getToken, signIn, signOut } from "./lib/auth.ts";
 import type { Deadline } from "./lib/deadlines.ts";
 import { checkOffRow, type CheckOff } from "./lib/filings.ts";
 import {
-  demoActive, demoLinksFor, demoFails, demoFakeNames, demoMatchesFor, demoMileage, demoOnboardingFor, demoOutboxFor, demoOutboxOn, demoRequestFailed, demoSave, demoTabsFor, demoUpcomingFor, demoWho,
+  demoActive, demoLinksFor, demoFails, demoFakeNames, demoMatchesFor, demoMileage, demoOnboardingFor, demoOutboxFor, demoOutboxOn, demoRequestFailed, demoSave, demoTabsFor, demoUpcomingFor, demoWeekFor, demoWho,
 } from "./lib/demo.ts";
 import { buildModel } from "./lib/model.ts";
 import { homeFirstRow, parseMileage, type MileageData } from "./lib/mileage.ts";
@@ -20,6 +20,7 @@ import { parseOutbox, sendRow, type MarkAction, type OutboxItem, type OutboxRequ
 import { NO_FILTER, parseMatches, type ArItem, type Decision, type Match, type MatchChoice, type Tx, type TxFilter } from "./lib/parse.ts";
 import { parseOnboarding, type OnboardingRow } from "./lib/onboarding.ts";
 import { pacificToday, parseUpcoming, type UpcomingRow } from "./lib/upcoming.ts";
+import { parseWeek, type Plan } from "./lib/week.ts";
 import { approvalRow, type ApprovalAction, type PayrollRun } from "./lib/payroll.ts";
 import { AuthExpiredError, createReader, decisionRow, matchDecisionRow, type Tabs } from "./lib/sheets.ts";
 import { getWho, setWho, type Who } from "./lib/who.ts";
@@ -110,6 +111,7 @@ export function App() {
   useEffect(() => { void loadOnboarding(); }, [loadOnboarding]);
   // Who an unlinked calendar event can be linked to, and what was answered (App Links, codes only): read with the visits.
   const [links, setLinks] = useState<LinksData>(() => (demo ? parseLinks(demoLinksFor(SEARCH, pacificToday())) : NO_LINKS));
+  const [plan, setPlan] = useState<Plan | null>(() => (demo ? parseWeek(demoWeekFor(SEARCH, pacificToday())) : null)); // App Week, codes only
   const [answered, setAnswered] = useState<ReadonlyMap<string, "LINK" | "SKIP" | "PROSPECT" | "DROP" | "UNLINK">>(new Map()); // this session, by App Upcoming key (DROP: by code)
   const loadUpcoming = useCallback(async () => {
     if (demo || !signedIn) return;
@@ -117,6 +119,8 @@ export function App() {
     catch { setUpcoming(null); }
     try { const g = await reader.readLinks(); setLinks(g ? parseLinks(g) : NO_LINKS); }
     catch { setLinks(NO_LINKS); }
+    try { setPlan(parseWeek(await reader.readWeek())); }
+    catch { setPlan(null); }
   }, [demo, signedIn]);
   useEffect(() => { void loadUpcoming(); }, [loadUpcoming]);
   // Mileage per upcoming visit and each patient's settings (App Mileage, codes only): null until Python publishes it.
@@ -166,7 +170,7 @@ export function App() {
     try { await signIn(); setSignedIn(true); await load(true); }
     catch (e) { setError(e instanceof Error ? e.message : "Sign-in failed"); }
   };
-  const doSignOut = () => { signOut(); reader.clear(); setNameMap(NO_NAMES); setTabs(null); setSignedIn(false); setSent([]); setOutbox(null); setRequested(new Map()); setApprovalSent(null); setFiled(new Set()); setUpcoming([]); setLinks(NO_LINKS); setAnswered(new Map()); setRequestedVisits(new Set()); setAskedAt(new Map()); setMarked(new Map()); setMatches(null); setOnboarding(null); setMatchAnswers(new Map()); setMileage(null); setAsk(null); setMail(null); setFailed({ matches: false, onboarding: false, mileage: false }); };
+  const doSignOut = () => { signOut(); reader.clear(); setNameMap(NO_NAMES); setTabs(null); setSignedIn(false); setSent([]); setOutbox(null); setRequested(new Map()); setApprovalSent(null); setFiled(new Set()); setUpcoming([]); setLinks(NO_LINKS); setPlan(null); setAnswered(new Map()); setRequestedVisits(new Set()); setAskedAt(new Map()); setMarked(new Map()); setMatches(null); setOnboarding(null); setMatchAnswers(new Map()); setMileage(null); setAsk(null); setMail(null); setFailed({ matches: false, onboarding: false, mileage: false }); };
 
   // Feedback: started once signed in, so a note saved while signed out is sent now. Demo sends nothing.
   const [feedback, setFeedback] = useState<ReturnType<typeof startFeedback> | null>(null);
@@ -340,7 +344,7 @@ export function App() {
     <ActionsContext.Provider value={actions}>
       <Shell {...shell}>
         {error && <p className="late banner" role="alert">{error}</p>}
-        {screen === "today" && <TodayScreen key={todayVisit} m={{ ...model, deadlines }} who={who} work={work} rows={upcoming} />}
+        {screen === "today" && <TodayScreen key={todayVisit} m={{ ...model, deadlines }} who={who} work={work} rows={upcoming} plan={plan} />}
         {screen === "ar" && <InvoicesScreen who={who} work={work} mail={mail} closeMail={() => { setMail(null); setLand("mails"); }} />}
         {screen === "deadlines" && <DueScreen rows={deadlines} who={who} work={work} />}
         {screen === "payroll" && <PayrollScreen run={model.payroll} recorded={approvalSent} who={who} work={work} today={today} />}

@@ -154,9 +154,9 @@ function visitEntries(i: WorkInput, push: Push): void {
     else push({ kind: "unlinked", row, state: failed ? "retry" : "ask" }, { id, part: "needs", group: "links", screens: ON_INVOICES });
   }
   const prospects = new Set(i.clients.filter((c) => c.prospect).map((c) => c.code));
-  for (const c of i.clients.filter((x) => x.prospect)) {
+  for (const c of i.clients.filter((x) => x.prospect && i.answered.get(x.code) !== "DROP")) { // archived: gone at once
     const calls = i.links.filter((l) => l.kind === "PROSPECT" && l.code === c.code);
-    const saved = i.answered.get(c.code) === "DROP" || calls.some((l) => i.answered.get(l.key) === "UNLINK");
+    const saved = calls.some((l) => i.answered.get(l.key) === "UNLINK");
     push({ kind: "prospect", code: c.code, price: c.price, calls, saved }, { id: "prospect:" + c.code, part: "waiting", group: "prospects", screens: ON_INVOICES });
   }
   for (const link of i.links.filter((l) => !(l.kind === "PROSPECT" && prospects.has(l.code)))) {

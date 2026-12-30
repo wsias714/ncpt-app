@@ -8,23 +8,33 @@ import { clockWords, plural } from "../lib/say.ts";
 import { monthName, type UpcomingRow } from "../lib/upcoming.ts";
 import type { Work } from "../lib/work.ts";
 import type { Who } from "../lib/who.ts";
+import { dayTotal, planDay, totalWords, type Plan } from "../lib/week.ts";
 import { useActions } from "./actions.ts";
+import { DayPlan } from "./DayPlan.tsx";
 import { useLabel } from "./NamesContext.tsx";
 import { TextTabs } from "./ui.tsx";
 
-export function Week({ rows, work, who }: { rows: UpcomingRow[] | null; work: Work; who: Who }) {
+export function Week({ rows, plan, work, who }: { rows: UpcomingRow[] | null; plan: Plan | null; work: Work; who: Who }) {
   const label = useLabel(), { today } = useActions();
-  const days = weekAhead(rows ?? [], work.entries, who, today);
-  const visits = days.reduce((a, d) => a + d.visits.length, 0);
+  // The planner covers a day when the script has published that far; otherwise the plain list of visits stands in.
+  const days = weekAhead(rows ?? [], work.entries, who, today).map((d) => ({ ...d, plan: planDay(plan, d.date) }));
+  const planned = days.some((d) => d.plan);
+  const visits = days.reduce((a, d) => a + (d.plan ? dayTotal(d.plan).stops : d.visits.length), 0);
+  const totals = days.flatMap((d) => (d.plan ? [dayTotal(d.plan)] : []));
+  const week = totalWords({ stops: visits, miles: Math.round(totals.reduce((a, t) => a + t.miles, 0) * 10) / 10,
+    minutes: totals.reduce((a, t) => a + t.minutes, 0), whole: totals.every((t) => t.whole) });
   return (
     <section className="week" aria-label="Week ahead">
-      {rows === null ? <p className="late">Visits could not load. Tap Refresh.</p> : <p className="quiet">{plural(visits, "visit")} in the next 7 days</p>}
+      {rows === null && !planned ? <p className="late">Visits could not load. Tap Refresh.</p> : <p className="quiet">{plural(visits, "visit")} in the next 7 days{week && `, ${week}`}</p>}
       {days.map((d) => (
         <div key={d.date} className="day">
           <h3 className="t-group">{dayLabel(d.date)}</h3>
-          {d.visits.length > 0
-            ? <ul className="agenda">{d.visits.map((v, n) => <li key={n}><span>{clockWords(v.time)}</span><span>{v.codes.map(label).join(", ")}</span></li>)}</ul>
-            : rows !== null && <p className="t-small quiet">No visits</p>}
+          {d.plan ? (d.plan.stops.length > 0
+              ? <>{totalWords(dayTotal(d.plan)) && <p className="t-small quiet">{totalWords(dayTotal(d.plan))}</p>}<DayPlan day={d.plan} label={dayLabel(d.date)} /></>
+              : <p className="t-small quiet">No visits</p>)
+            : d.visits.length > 0
+              ? <ul className="agenda">{d.visits.map((v, n) => <li key={n}><span>{clockWords(v.time)}</span><span>{v.codes.map(label).join(", ")}</span></li>)}</ul>
+              : rows !== null && <p className="t-small quiet">No visits</p>}
           {d.dated.length > 0 && (
             <ul className="due">{d.dated.map((x) => (
               <li key={x.id}><span>{x.what}{x.code && `, ${label(x.code)}`}</span><span className="nowrap">{x.amount === null ? "" : money(x.amount)}</span></li>
@@ -32,7 +42,7 @@ export function Week({ rows, work, who }: { rows: UpcomingRow[] | null; work: Wo
           )}
         </div>
       ))}
-      <p className="t-small quiet after">From the calendar, updated hourly. Only visits linked to a client show.</p>
+      <p className="t-small quiet after">{planned ? "From the calendar, updated hourly. Drive times are typical ones, without live traffic." : "From the calendar, updated hourly. Only visits linked to a client show."}</p>
     </section>
   );
 }

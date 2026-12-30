@@ -56,9 +56,9 @@ export function Sheets({ ask, accounts, onClose, onRequest, onCheckOff, onBook, 
   if (ask.k === "newClient") return <NewClientSheet onSave={onNewClient} onClose={onClose} />;
   if (ask.k === "drop") {
     return (
-      <Sheet title={label(ask.code)} cta="Not going ahead" tone="record" onGo={() => onLink("DROP", ask.code, "")} onClose={onClose}>
-        <p>Take them off the prospect list?</p>
-        <Q>Nothing is billed or deleted. If they book later, link that visit to them and billing starts.</Q>
+      <Sheet title={label(ask.code)} cta="Archive" tone="record" onGo={() => onLink("DROP", ask.code, "")} onClose={onClose}>
+        <p>Archive this prospect?</p>
+        <Q>They stay on the client sheet. Nothing is billed or deleted. If they book later, link that visit to them and billing starts.</Q>
       </Sheet>
     );
   }

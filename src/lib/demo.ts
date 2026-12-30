@@ -16,6 +16,7 @@ import type { NameMap } from "./names.ts";
 import type { Tabs } from "./sheets.ts";
 import { LINKS_HEAD } from "./links.ts";
 import { addDays, md, UPCOMING_HEAD } from "./upcoming.ts";
+import { WEEK_HEAD } from "./week.ts";
 import type { Who } from "./who.ts";
 
 export const demoActive = (search: string): boolean => import.meta.env.DEV && new URLSearchParams(search).has("demo");
@@ -213,6 +214,21 @@ export function demoLinksFor(search: string, today: string): Grid {
     ["LINK", "U-demo-p", "Customer P", "PROSPECT", t(-4, "16:30"), t(-4, "17:00"), "", ""],
     ["ADDRESS", "U-demo-a", "Customer B", "ONFILE", t(12, "09:00"), t(12, "10:00"), "", ""],
     ["ADDRESS", "U-demo-b", "", "", t(19, "14:00"), t(19, "15:00"), "", ""]];
+}
+
+/** Made-up App Week: a day with a tight gap and a couple seen together, an unlinked entry, a missing address, a cancellation. */
+export function demoWeekFor(search: string, today: string): Grid {
+  if (param(search, "upcoming") === "none") return [];
+  const pub = new Date().toISOString();
+  const row = (n: number, from: string, to: string, codes: string, kind: string, minutes = "", miles = "", problem = "") =>
+    [addDays(today, n), from && `${addDays(today, n)}T${from}-08:00`, to && `${addDays(today, n)}T${to}-08:00`, codes, kind, minutes, miles, problem, pub];
+  const home = (n: number, minutes: string, miles: string) => row(n, "", "", "", "HOME", minutes, miles);
+  return [[...WEEK_HEAD],
+    row(0, "08:00", "09:00", "Customer C", "VISIT", "18", "7.2"), row(0, "18:00", "19:00", "Customer D", "VISIT", "26", "11.4"), home(0, "31", "14"),
+    row(1, "10:30", "11:30", "Customer D, Customer BL", "VISIT", "38", "18.4"), row(1, "11:45", "13:00", "Customer E", "VISIT", "32", "16"), home(1, "24", "9.8"),
+    row(2, "10:00", "11:00", "Customer G", "VISIT", "22", "8.5"), row(2, "14:00", "15:00", "", "UNLINKED", "14", "5"), home(2, "25", "10"),
+    row(3, "09:00", "10:00", "Customer A", "VISIT", "", "", "NO_ADDRESS"), row(3, "12:00", "13:00", "Customer H", "VISIT"), home(3, "20", "8"),
+    row(4, "14:00", "15:00", "Customer D", "CANCELLED"), row(5, "16:00", "17:00", "Customer H", "VISIT", "44", "21.3"), home(5, "41", "21.3")];
 }
 
 export const demoOnboardingFor = (search: string): Grid => (param(search, "clear") === "1" ? [] : [["Code", "Status", "Needs"], ["Customer M", "New", "confirm new client; rate and billing"]]);
