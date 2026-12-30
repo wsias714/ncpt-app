@@ -79,6 +79,18 @@ function WaitRow({ e }: { e: Entry }) {
     }
     case "mail": return <SendingRow e={e} />;
     case "unlinked": return <Row name={`${dayShort(e.row.start)}, ${timeRange(e.row.start, e.row.end)}`} more="Saved. It shows as a visit, or goes away, in about a minute; tap Refresh" />;
+    case "prospect": {
+      const name = label(e.code), calls = e.calls.map((l) => dayShort(l.start)).join(", ");
+      return (
+        <Row name={name} detail={calls ? `Called ${calls}` : "Prospect"} end={e.price === null ? "" : `${money(e.price)}/h quoted`}
+          more={e.saved ? "Saved; tap Refresh in a minute" : "When they book, put the visit on the calendar, then pick them under Calendar visits to link. That starts billing."}>
+          {!e.saved && <div className="acts">
+            {e.calls.map((l) => <button key={l.key} type="button" className="line" onClick={() => a.ask({ k: "unlink", link: l })}>Undo {dayShort(l.start)}</button>)}
+            <button type="button" className="line" onClick={() => a.ask({ k: "drop", code: e.code })} aria-label={`${name} is not going ahead`}>Not going ahead</button>
+          </div>}
+        </Row>
+      );
+    }
     case "draft": return <Row name={label(e.invoice.code)} right={money(e.invoice.amount)} detail={`Invoice ${e.invoice.number}`} more={e.marked && MARKED[e.marked]} />;
     case "owed": return <Row name={label(e.invoice.code)} right={money(e.invoice.amount)} detail={owedDetail(e.invoice)} end={owedWords(e.invoice, a.today)} late={e.late} />;
     case "match": return <Row name={matchTitle(e.match)} right={e.match.code && label(e.match.code)} more={matchCardState(e.answer).message.replace(" (Refresh)", "; tap Refresh")} />;
@@ -114,7 +126,7 @@ function WaitRow({ e }: { e: Entry }) {
 }
 
 const WAITS: Record<WaitingGroup, string> = {
-  payment: "For payment", goout: "To go out", visit: "For the visit", first: "For something else first", date: "For a date",
+  payment: "For payment", goout: "To go out", prospects: "Prospects", visit: "For the visit", first: "For something else first", date: "For a date",
   forbank: "For the bank", hourly: "For the hourly update", nodate: "No date yet", later: "Later than 90 days",
 };
 const total = (list: Entry[]): number => Math.round(list.reduce((s, e) => s + (e.kind === "owed" || e.kind === "paid" ? e.invoice.amount : 0), 0) * 100) / 100;
@@ -160,7 +172,7 @@ function ClosedRow({ e }: { e: Entry }) {
           <span>{l.code ? label(l.code) : "Not a visit"}</span><span className="nowrap">{when}</span>
           {e.undoing ? <span className="t-small wide">Undo saved; tap Refresh in a minute</span>
             : e.invoiced ? <span className="t-small wide">Invoice {e.invoiced}. Void it first to undo the link</span>
-            : <><span className="t-small">{l.code ? "Linked" : "Left out"}</span><button type="button" className="line" onClick={() => a.ask({ k: "unlink", link: l })} aria-label={`Undo ${when}`}>Undo</button></>}
+            : <><span className="t-small">{l.kind === "PROSPECT" ? "Prospect call" : l.code ? "Linked" : "Left out"}</span><button type="button" className="line" onClick={() => a.ask({ k: "unlink", link: l })} aria-label={`Undo ${when}`}>Undo</button></>}
         </div></li>
       );
     }

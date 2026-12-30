@@ -6,11 +6,11 @@ describe("App Links", () => {
   it("reads clients and answers in force, codes only", () => {
     const d = parseLinks([[...LINKS_HEAD],
       ["CLIENT", "", "Customer A", "", "", "", "200", ""],
-      ["CLIENT", "", "Customer Q", "", "", "", "", ""],
+      ["CLIENT", "", "Customer Q", "PROSPECT", "", "", "", ""],
       ["CLIENT", "", "Doe, Pat", "", "", "", "", ""], // not shaped like a code: never shown
       ["LINK", "U-1", "Customer Q", "LINK", "2030-03-12T09:00-08:00", "2030-03-12T10:00-08:00", "", "w"],
       ["LINK", "U-2", "", "SKIP", "2030-03-13T09:00-08:00", "2030-03-13T10:00-08:00", "", "w"]]);
-    expect(d.clients).toEqual([{ code: "Customer A", price: 200 }, { code: "Customer Q", price: null }]);
+    expect(d.clients).toEqual([{ code: "Customer A", price: 200, prospect: false }, { code: "Customer Q", price: null, prospect: true }]);
     expect(d.links.map((l) => [l.key, l.kind, l.code])).toEqual([["U-1", "LINK", "Customer Q"], ["U-2", "SKIP", ""]]);
     expect(parseLinks([])).toEqual({ clients: [], links: [] });
   });
@@ -20,6 +20,8 @@ describe("App Links", () => {
     const now = new Date("2030-03-12T00:00:00Z");
     expect(sendRow("LINK", "U-1", "fp|Customer Q|225", "Julie", now).slice(0, 3)).toEqual(["U-1", "fp|Customer Q|225", "LINK"]);
     expect(sendRow("SKIP", "U-1", "fp", "Julie", now).slice(0, 3)).toEqual(["U-1", "fp", "SKIP"]);
+    expect(sendRow("PROSPECT", "U-1", "fp|Customer Q", "Julie", now).slice(0, 3)).toEqual(["U-1", "fp|Customer Q", "PROSPECT"]);
+    expect(sendRow("DROP", "Customer Q", "", "Julie", now).slice(0, 3)).toEqual(["Customer Q", "", "DROP"]);
     expect(sendRow("UNLINK", "U-1", "fp", "Julie", now).slice(0, 3)).toEqual(["U-1", "", "UNLINK"]);
   });
 });

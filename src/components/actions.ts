@@ -22,7 +22,8 @@ export type Ask =
   | { k: "run"; action: ApprovalAction; run: PayrollRun }
   | { k: "book"; tx: Tx }
   | { k: "link"; row: UpcomingRow }
-  | { k: "unlink"; link: AppLink };
+  | { k: "unlink"; link: AppLink }
+  | { k: "drop"; code: string };
 
 export interface Actions {
   today: string; year: string;

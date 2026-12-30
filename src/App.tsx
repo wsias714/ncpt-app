@@ -42,7 +42,7 @@ const SEARCH = window.location.search;
 const SAID: Record<Ask["k"], string> = {
   create: "Requested. The invoice moved to Waiting.", send: "Approved. The email moved to Waiting and goes out within a minute.", closeout: "Closed without emailing. The invoice moved to Waiting.",
   mark: "Recorded. The invoice moved to Waiting.", match: "Recorded. The deposit moved to Waiting.", check: "Recorded. The deadline moved to Closed.", run: "Recorded. The payroll run updates within the hour.", book: "Saved. The line moved to Waiting.",
-  link: "Saved. Tap Refresh in about a minute.", unlink: "Undo saved. Tap Refresh in about a minute.",
+  link: "Saved. Tap Refresh in about a minute.", unlink: "Undo saved. Tap Refresh in about a minute.", drop: "Saved. Tap Refresh in about a minute.",
 };
 
 export function App() {
@@ -109,7 +109,7 @@ export function App() {
   useEffect(() => { void loadOnboarding(); }, [loadOnboarding]);
   // Who an unlinked calendar event can be linked to, and what was answered (App Links, codes only): read with the visits.
   const [links, setLinks] = useState<LinksData>(() => (demo ? parseLinks(demoLinksFor(SEARCH, pacificToday())) : NO_LINKS));
-  const [answered, setAnswered] = useState<ReadonlyMap<string, "LINK" | "SKIP" | "UNLINK">>(new Map()); // this session, by App Upcoming key
+  const [answered, setAnswered] = useState<ReadonlyMap<string, "LINK" | "SKIP" | "PROSPECT" | "DROP" | "UNLINK">>(new Map()); // this session, by App Upcoming key (DROP: by code)
   const loadUpcoming = useCallback(async () => {
     if (demo || !signedIn) return;
     try { setUpcoming(parseUpcoming(await reader.readUpcoming())); }
@@ -217,13 +217,13 @@ export function App() {
     setRequestedVisits((s) => new Set([...s, r.key]));
     asked(r.key);
   };
-  // Calendar links: [Key, payload, LINK | SKIP | UNLINK, Who, When]. The script in Julie's account does the linking.
-  const answerLink = async (action: "LINK" | "SKIP" | "UNLINK", key: string, payload: string) => {
+  // Calendar links and prospects: [Key or code, payload, LINK | SKIP | PROSPECT | DROP | UNLINK, Who, When]. The script in Julie's account does the linking.
+  const answerLink = async (action: "LINK" | "SKIP" | "PROSPECT" | "DROP" | "UNLINK", key: string, payload: string) => {
     if (!who) return;
     await appendSend(sendRow(action, key, payload, who));
     setAnswered((m) => new Map(m).set(key, action));
     asked(key);
-    setSaid(action === "UNLINK" ? SAID.unlink : SAID.link);
+    setSaid(action === "UNLINK" ? SAID.unlink : action === "DROP" ? SAID.drop : SAID.link);
   };
   // Mark sent / Mark issued / Void a draft with no email: [Number, "", action, Who, When].
   const markInvoice = async (i: ArItem, action: MarkAction) => {
@@ -271,7 +271,7 @@ export function App() {
   const work = useMemo(() => (model ? buildWork({
     today, txs: model.txs, latest: model.latest, invoices: model.invoices, deadlines: model.deadlines, payroll: model.payroll, kits: model.kits,
     closeBlockers: model.summary.closeBlockers, upcoming, outbox, outboxNote, matches, matchesFailed: failed.matches, onboarding, onboardingFailed: failed.onboarding,
-    requested, askedAt, requestedVisits, marked, matchAnswers, filed, approvalSent, links: links.links, answered,
+    requested, askedAt, requestedVisits, marked, matchAnswers, filed, approvalSent, links: links.links, clients: links.clients, answered,
   }) : null), [today, model, upcoming, outbox, outboxNote, matches, onboarding, failed, requested, askedAt, requestedVisits, marked, matchAnswers, filed, approvalSent, links, answered]);
 
   // Land where the link pointed (a group of work, opened if it is folded), else at the top.
@@ -306,7 +306,7 @@ export function App() {
     setScreen(s);
   };
   const filterByCode = (code: string) => { go("tx"); setFilter({ ...NO_FILTER, code }); };
-  const request = async (q: Exclude<Ask, { k: "book" | "check" | "link" | "unlink" }>) => {
+  const request = async (q: Exclude<Ask, { k: "book" | "check" | "link" | "unlink" | "drop" }>) => {
     if (q.k === "create") await draftVisit(q.row);
     else if (q.k === "send") await requestSend("SEND", q.item);
     else if (q.k === "closeout") await closeOut(q.item);

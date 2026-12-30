@@ -6,8 +6,9 @@ import { text, toNumber, type Grid } from "./parse.ts";
 export const LINKS_TAB = "App Links";
 export const LINKS_HEAD = ["Type", "Key", "Code", "Kind", "Start", "End", "Price", "When"] as const;
 
-export interface LinkClient { code: string; price: number | null }
-export interface AppLink { key: string; code: string; kind: "LINK" | "SKIP"; start: string; end: string }
+// prospect: had a call, not a client yet (their price, if any, is only a quote).
+export interface LinkClient { code: string; price: number | null; prospect: boolean }
+export interface AppLink { key: string; code: string; kind: "LINK" | "SKIP" | "PROSPECT"; start: string; end: string }
 export interface LinksData { clients: LinkClient[]; links: AppLink[] }
 export const NO_LINKS: LinksData = { clients: [], links: [] };
 
@@ -21,9 +22,9 @@ export function parseLinks(grid: Grid): LinksData {
   for (const r of grid.slice(1)) {
     if (!Array.isArray(r)) continue;
     const type = at(r, "Type"), code = at(r, "Code");
-    if (type === "CLIENT" && CODE_RE.test(code)) out.clients.push({ code, price: toNumber(at(r, "Price")) });
+    if (type === "CLIENT" && CODE_RE.test(code)) out.clients.push({ code, price: toNumber(at(r, "Price")), prospect: at(r, "Kind") === "PROSPECT" });
     else if (type === "LINK" && at(r, "Key")) {
-      const kind = at(r, "Kind") === "SKIP" ? "SKIP" : "LINK";
+      const k = at(r, "Kind"), kind = k === "SKIP" || k === "PROSPECT" ? k : "LINK";
       if (kind === "SKIP" || CODE_RE.test(code)) out.links.push({ key: at(r, "Key"), code: kind === "SKIP" ? "" : code, kind, start: at(r, "Start"), end: at(r, "End") });
     }
   }
