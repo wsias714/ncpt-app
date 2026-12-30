@@ -5,7 +5,7 @@ import { failingTies } from "../lib/kits.ts";
 import { matchCardState, money } from "../lib/parse.ts";
 import { copyAmount } from "../lib/payroll.ts";
 import { bankWords, bookingTarget, cap, clockWords, comingWhen, deadlineWords, distance, legLabel, methodWords, monthNotes, monthSoFar, owedDetail, owedWords, plural, scriptNote, shortDay, stop } from "../lib/say.ts";
-import { billingLabel, md } from "../lib/upcoming.ts";
+import { billingLabel, dayShort, md, timeRange } from "../lib/upcoming.ts";
 import { handOver, type ClosedGroup, type Entry, type EntryOf, type Failure, type Group, type WaitingGroup, type WorkScreen } from "../lib/work.ts";
 import { useActions } from "./actions.ts";
 import { useLabel } from "./NamesContext.tsx";
@@ -78,6 +78,7 @@ function WaitRow({ e }: { e: Entry }) {
       return <Row name={name} right={amt} more={`${r.number ? `Invoice ${r.number}` : "Invoice"} drafted; tap Refresh`} />;
     }
     case "mail": return <SendingRow e={e} />;
+    case "unlinked": return <Row name={`${dayShort(e.row.start)}, ${timeRange(e.row.start, e.row.end)}`} more="Saved. It shows as a visit, or goes away, in about a minute; tap Refresh" />;
     case "draft": return <Row name={label(e.invoice.code)} right={money(e.invoice.amount)} detail={`Invoice ${e.invoice.number}`} more={e.marked && MARKED[e.marked]} />;
     case "owed": return <Row name={label(e.invoice.code)} right={money(e.invoice.amount)} detail={owedDetail(e.invoice)} end={owedWords(e.invoice, a.today)} late={e.late} />;
     case "match": return <Row name={matchTitle(e.match)} right={e.match.code && label(e.match.code)} more={matchCardState(e.answer).message.replace(" (Refresh)", "; tap Refresh")} />;
@@ -145,13 +146,24 @@ export function WaitingList({ list, screen, failures, cleared }: { list: Entry[]
 }
 
 const DONE: Record<ClosedGroup, string> = {
-  paid: "Paid, last 30 days", emails: "Emails sent, last 30 days", billed: "Visits already invoiced", lines: "Bank lines, last 7 days", approval: "Run approved",
+  paid: "Paid, last 30 days", emails: "Emails sent, last 30 days", billed: "Visits already invoiced", linked: "Calendar visits you linked", lines: "Bank lines, last 7 days", approval: "Run approved",
   cleared: "Payments cleared", filed: "Filed", done: "Done", exempt: "Exempt",
 };
 
 function ClosedRow({ e }: { e: Entry }) {
   const label = useLabel(), a = useActions();
   switch (e.kind) {
+    case "linked": {
+      const l = e.link, when = `${dayShort(l.start)}, ${timeRange(l.start, l.end)}`;
+      return (
+        <li><div className="wrow leg">
+          <span>{l.code ? label(l.code) : "Not a visit"}</span><span className="nowrap">{when}</span>
+          {e.undoing ? <span className="t-small wide">Undo saved; tap Refresh in a minute</span>
+            : e.invoiced ? <span className="t-small wide">Invoice {e.invoiced}. Void it first to undo the link</span>
+            : <><span className="t-small">{l.code ? "Linked" : "Left out"}</span><button type="button" className="line" onClick={() => a.ask({ k: "unlink", link: l })} aria-label={`Undo ${when}`}>Undo</button></>}
+        </div></li>
+      );
+    }
     case "paid": return <Row name={label(e.invoice.code)} right={money(e.invoice.amount)} detail={`Invoice ${e.invoice.number}${e.invoice.paidOn ? `, paid ${md(e.invoice.paidOn)}` : ""}`} end={cap(e.invoice.deposit)} />;
     case "mail": return <Row name={label(e.code)} right={money(e.amount)} detail={`Invoice ${e.number}`} end={e.item && md(e.item.prepared)} />;
     case "visit": return <Row name={label(e.row.code)} right={e.row.amount === null ? "" : money(e.row.amount)} detail={`${e.row.billing === "monthly" ? monthSoFar(e.row) : comingWhen(e.row, a.today) || clockWords(e.row.start)}, invoice ${e.row.number || "?"}`} end={cap(e.row.state.toLowerCase())} />;

@@ -7,7 +7,7 @@ import { failingTies } from "../lib/kits.ts";
 import { blockers } from "../lib/payroll.ts";
 import type { OutboxItem } from "../lib/outbox.ts";
 import { addressWords, blockerWords, cap, deadlineWords, distance, dueWords, monthNotes, noteWords, payTitle, plural, scriptNote, shortDay, stop, unnoted, varianceWords, visitWhen } from "../lib/say.ts";
-import { billingLabel, dayShort, isMonthly, md, missingNote, noteLink, unlinkedLine, type VisitNote } from "../lib/upcoming.ts";
+import { billingLabel, dayShort, isMonthly, md, missingNote, noteLink, timeRange, type VisitNote } from "../lib/upcoming.ts";
 import { handOver, type Entry, type Failure, type Group, type View, type WorkScreen } from "../lib/work.ts";
 import { useActions, type Actions } from "./actions.ts";
 import { useLabel } from "./NamesContext.tsx";
@@ -88,6 +88,14 @@ function words(e: Entry, a: Actions, label: (s: string) => string, screen: WorkS
           {note && note + " "}{miles && miles + "."}</>,
         extra: isMonthly(r) && r.visitNotes.length > 0 && <MonthNotes notes={r.visitNotes} code={r.code} />,
         act: (k) => <Act kind={k} onClick={() => a.ask({ k: "create", row: r })}>Create invoice</Act>,
+      };
+    }
+    case "unlinked": {
+      const r = e.row;
+      return {
+        name: `${dayShort(r.start)}, ${timeRange(r.start, r.end)}`,
+        say: <>{e.state === "retry" && <span className="late">The last answer did not go through. Try again. </span>}Calendar visit with no client. {r.code && <>Looks like <b>{label(r.code)}</b>. </>}{r.note && stop(r.note)}</>,
+        act: (k) => <Act kind={k} onClick={() => a.ask({ k: "link", row: r })}>Say who it was</Act>,
       };
     }
     case "mail": {
@@ -228,7 +236,6 @@ function Item({ e, lead, current, screen }: { e: Entry; lead: boolean; current?:
 export function FixRow({ e }: { e: Entry }) {
   const label = useLabel(), { year } = useActions();
   const [what, how] = e.kind === "address" ? [`${label(e.note.code)}, ${dayShort(e.note.date)}`, "Add the address to the calendar event"]
-    : e.kind === "unlinked" ? [unlinkedLine(e.count), "Add the calendar title to the customer, or wait for a visit note"]
     : e.kind === "blocker" ? [blockerWords(e.text, year), "Blocks closing the month. Fix it in the books"]
     : e.kind === "client" ? [`${label(e.row.code)}${e.row.status ? `, ${/^new$/i.test(e.row.status) ? "new client" : e.row.status.toLowerCase()}` : ""}`, `${cap(e.row.needs.join(", "))}, in the Client Roster tab of the NCPT Books sheet`]
     : ["", ""];
@@ -259,11 +266,11 @@ function LockedMails({ list, failed }: { list: (Entry & { kind: "mail" })[]; fai
 }
 
 const TITLE: Partial<Record<Group, string>> = {
-  visitToday: "Visit today", mails: "Emails to approve", visits: "Visits to invoice", drafts: "Drafts with no email", run: "Payroll run", legs: "Payments", deadlines: "Deadlines",
+  visitToday: "Visit today", mails: "Emails to approve", visits: "Visits to invoice", drafts: "Drafts with no email", links: "Calendar visits to link", run: "Payroll run", legs: "Payments", deadlines: "Deadlines",
   kits: "Filing kits", deposits: "Deposits to OK", bank: "Bank lines to book", outside: "To fix outside the app",
 };
 const HOME: Partial<Record<Group, [WorkScreen, string]>> = {
-  visitToday: ["ar", "Invoices"], mails: ["ar", "Invoices"], visits: ["ar", "Invoices"], drafts: ["ar", "Invoices"], deposits: ["ar", "Invoices"], payment: ["ar", "Invoices"], goout: ["ar", "Invoices"], visit: ["ar", "Invoices"],
+  visitToday: ["ar", "Invoices"], mails: ["ar", "Invoices"], visits: ["ar", "Invoices"], drafts: ["ar", "Invoices"], links: ["ar", "Invoices"], deposits: ["ar", "Invoices"], payment: ["ar", "Invoices"], goout: ["ar", "Invoices"], visit: ["ar", "Invoices"],
   legs: ["payroll", "Payroll run"], deadlines: ["deadlines", "Due"], first: ["deadlines", "Due"], date: ["deadlines", "Due"], kits: ["kits", "Filing kits"], bank: ["tx", "Books"], hourly: ["tx", "Books"],
 };
 const MOST = 5; // of one kind on Today; the count still includes the rest

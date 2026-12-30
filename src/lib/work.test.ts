@@ -14,7 +14,7 @@ const TODAY = "2030-03-15", NOW = Date.parse("2030-03-15T20:00:00Z");
 const PEOPLE: Who[] = ["Julie", "Wade"];
 const EMPTY: WorkInput = {
   today: TODAY, now: NOW, txs: [], latest: new Map(), invoices: [], deadlines: [], payroll: null, kits: [], closeBlockers: [],
-  upcoming: [], outbox: [], outboxNote: "", matches: [], matchesFailed: false, onboarding: [], onboardingFailed: false,
+  upcoming: [], links: [], answered: new Map(), outbox: [], outboxNote: "", matches: [], matchesFailed: false, onboarding: [], onboardingFailed: false,
   requested: new Map(), askedAt: new Map(), requestedVisits: new Set(), marked: new Map(), matchAnswers: new Map(), filed: new Set(), approvalSent: null,
 };
 const build = (p: Partial<WorkInput>): Work => buildWork({ ...EMPTY, ...p });
@@ -60,7 +60,9 @@ describe("visits land in one part, Julie's", () => {
     ["sent", { upcoming: [visit({ state: "SENT", number: "9101" })] }, "closed", "billed"],
     ["issued", { upcoming: [visit({ state: "ISSUED", number: "9101" })] }, "closed", "billed"],
     ["paid", { upcoming: [visit({ state: "PAID", number: "9101" })] }, "closed", "billed"],
-    ["unlinked events", { upcoming: [visit({ state: "UNLINKED", code: "", visits: 2 })] }, "needs", "outside"],
+    ["an unlinked event", { upcoming: [visit({ state: "UNLINKED", code: "" })] }, "needs", "links"],
+    ["an unlinked event just answered", { upcoming: [visit({ state: "UNLINKED", code: "" })], answered: new Map([["V-1", "LINK" as const]]), askedAt: new Map([["V-1", NOW]]) }, "waiting", "goout"],
+    ["a link in force", { links: [{ key: "U-1", code: "Customer A", kind: "LINK" as const, start: "2030-03-05T09:00-08:00", end: "2030-03-05T10:00-08:00" }] }, "closed", "linked"],
   ])("%s", (_n, p, part, group) => expect(at(only(p))).toEqual(["Julie", part, group]));
 
   it("a drafted visit is shown once, as its email or its draft", () => {
@@ -257,7 +259,7 @@ describe("nothing in the published data disappears", () => {
 
 describe("order", () => {
   const order = (who: Who) => [...new Set(view(buildWork(demoInput()), who, "today").needs.map((e) => e.group))];
-  it("Julie: at the visit today, emails, other visits, drafts, fixes", () => expect(order("Julie")).toEqual(["visitToday", "mails", "visits", "drafts", "outside"]));
+  it("Julie: at the visit today, emails, other visits, drafts, fixes", () => expect(order("Julie")).toEqual(["visitToday", "mails", "visits", "drafts", "links", "outside"]));
   it("Wade: the late run and payments, deadlines, kits, deposits, bank lines, fixes", () => {
     expect(order("Wade")).toEqual(["run", "legs", "deadlines", "kits", "deposits", "bank", "outside"]);
     const w = build({ payroll: run(), deadlines: [dl("open", -2), dl("open", 3, { id: "X2" })] }); // a run that is not late comes after what is

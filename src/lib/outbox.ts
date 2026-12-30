@@ -13,7 +13,7 @@ export const SEND_TAB = "App Send";
 // invoice that has a Gmail draft Julie will not send (patient pays in person): the script discards the draft and
 // sets the invoice ISSUED, to be closed by the bank deposit match; same row shape as the marks. DRAFT (draft
 // everything due) is the old generic request: still understood by the script, no longer offered by any screen.
-export type SendAction = "SEND" | "CANCEL" | "DRAFT" | "DRAFT_VISIT" | "MARK_SENT" | "MARK_ISSUED" | "VOID" | "CLOSE_OUT";
+export type SendAction = "SEND" | "CANCEL" | "DRAFT" | "DRAFT_VISIT" | "MARK_SENT" | "MARK_ISSUED" | "VOID" | "CLOSE_OUT" | "LINK" | "SKIP" | "UNLINK";
 export type MarkAction = "MARK_SENT" | "MARK_ISSUED" | "VOID";
 
 export interface OutboxItem {
@@ -48,10 +48,10 @@ export function parseOutbox(grid: Grid): OutboxItem[] {
 
 /**
  * [Number, Fingerprint, Action, Who, When] - the whole request, append-only. For DRAFT_VISIT the first two cells are
- * the App Upcoming Key and Fingerprint; only SEND and DRAFT_VISIT carry a fingerprint; DRAFT carries neither.
+ * the App Upcoming Key and Fingerprint (LINK / SKIP too: LINK's second cell is links.ts linkPayload; UNLINK has the key only); only SEND and DRAFT_VISIT carry a fingerprint; DRAFT carries neither.
  */
 export function sendRow(action: SendAction, number: string, fingerprint: string, who: Who, now: Date = new Date()): string[] {
-  const fp = action === "SEND" || action === "DRAFT_VISIT" ? fingerprint : "";
+  const fp = action === "SEND" || action === "DRAFT_VISIT" || action === "LINK" || action === "SKIP" ? fingerprint : "";
   return [action === "DRAFT" ? "" : number, fp, action, who, now.toISOString()];
 }
 

@@ -95,7 +95,8 @@ export function parseUpcoming(grid: Grid): UpcomingRow[] {
     const code = at(r, "Code");
     if (state !== "UNLINKED" && !CODE_RE.test(code)) continue;
     out.push({
-      key: at(r, "Key"), code: state === "UNLINKED" ? "" : code, billing: at(r, "Billing").toLowerCase(),
+      // an unlinked row's code is the script's suggestion, or nothing
+      key: at(r, "Key"), code: state !== "UNLINKED" || CODE_RE.test(code) ? code : "", billing: at(r, "Billing").toLowerCase(),
       start: at(r, "Start"), end: at(r, "End"),
       hours: toNumber(at(r, "Hours")), visits: toNumber(at(r, "Visits")), amount: toNumber(at(r, "Amount")),
       invoiceDate: at(r, "Invoice date").slice(0, 10), readyAt: at(r, "Ready at"), state, number: at(r, "Number"),

@@ -10,10 +10,11 @@ import { clientIdConfigured, getToken, signIn, signOut } from "./lib/auth.ts";
 import type { Deadline } from "./lib/deadlines.ts";
 import { checkOffRow, type CheckOff } from "./lib/filings.ts";
 import {
-  demoActive, demoFails, demoFakeNames, demoMatchesFor, demoMileage, demoOnboardingFor, demoOutboxFor, demoOutboxOn, demoRequestFailed, demoSave, demoTabsFor, demoUpcomingFor, demoWho,
+  demoActive, demoLinksFor, demoFails, demoFakeNames, demoMatchesFor, demoMileage, demoOnboardingFor, demoOutboxFor, demoOutboxOn, demoRequestFailed, demoSave, demoTabsFor, demoUpcomingFor, demoWho,
 } from "./lib/demo.ts";
 import { buildModel } from "./lib/model.ts";
 import { homeFirstRow, parseMileage, type MileageData } from "./lib/mileage.ts";
+import { NO_LINKS, parseLinks, type LinksData } from "./lib/links.ts";
 import { parseOutbox, sendRow, type MarkAction, type OutboxItem, type OutboxRequest, type SendAction } from "./lib/outbox.ts";
 import { NO_FILTER, parseMatches, type ArItem, type Decision, type Match, type MatchChoice, type Tx, type TxFilter } from "./lib/parse.ts";
 import { parseOnboarding, type OnboardingRow } from "./lib/onboarding.ts";
@@ -41,6 +42,7 @@ const SEARCH = window.location.search;
 const SAID: Record<Ask["k"], string> = {
   create: "Requested. The invoice moved to Waiting.", send: "Approved. The email moved to Waiting and goes out within a minute.", closeout: "Closed without emailing. The invoice moved to Waiting.",
   mark: "Recorded. The invoice moved to Waiting.", match: "Recorded. The deposit moved to Waiting.", check: "Recorded. The deadline moved to Closed.", run: "Recorded. The payroll run updates within the hour.", book: "Saved. The line moved to Waiting.",
+  link: "Saved. Tap Refresh in about a minute.", unlink: "Undo saved. Tap Refresh in about a minute.",
 };
 
 export function App() {
@@ -105,10 +107,15 @@ export function App() {
     catch { setOnboarding(null); fail("onboarding", true); }
   }, [demo, signedIn]);
   useEffect(() => { void loadOnboarding(); }, [loadOnboarding]);
+  // Who an unlinked calendar event can be linked to, and what was answered (App Links, codes only): read with the visits.
+  const [links, setLinks] = useState<LinksData>(() => (demo ? parseLinks(demoLinksFor(SEARCH, pacificToday())) : NO_LINKS));
+  const [answered, setAnswered] = useState<ReadonlyMap<string, "LINK" | "SKIP" | "UNLINK">>(new Map()); // this session, by App Upcoming key
   const loadUpcoming = useCallback(async () => {
     if (demo || !signedIn) return;
     try { setUpcoming(parseUpcoming(await reader.readUpcoming())); }
     catch { setUpcoming(null); }
+    try { const g = await reader.readLinks(); setLinks(g ? parseLinks(g) : NO_LINKS); }
+    catch { setLinks(NO_LINKS); }
   }, [demo, signedIn]);
   useEffect(() => { void loadUpcoming(); }, [loadUpcoming]);
   // Mileage per upcoming visit and each patient's settings (App Mileage, codes only): null until Python publishes it.
@@ -158,7 +165,7 @@ export function App() {
     try { await signIn(); setSignedIn(true); await load(true); }
     catch (e) { setError(e instanceof Error ? e.message : "Sign-in failed"); }
   };
-  const doSignOut = () => { signOut(); reader.clear(); setNameMap(NO_NAMES); setTabs(null); setSignedIn(false); setSent([]); setOutbox(null); setRequested(new Map()); setApprovalSent(null); setFiled(new Set()); setUpcoming([]); setRequestedVisits(new Set()); setAskedAt(new Map()); setMarked(new Map()); setMatches(null); setOnboarding(null); setMatchAnswers(new Map()); setMileage(null); setAsk(null); setMail(null); setFailed({ matches: false, onboarding: false, mileage: false }); };
+  const doSignOut = () => { signOut(); reader.clear(); setNameMap(NO_NAMES); setTabs(null); setSignedIn(false); setSent([]); setOutbox(null); setRequested(new Map()); setApprovalSent(null); setFiled(new Set()); setUpcoming([]); setLinks(NO_LINKS); setAnswered(new Map()); setRequestedVisits(new Set()); setAskedAt(new Map()); setMarked(new Map()); setMatches(null); setOnboarding(null); setMatchAnswers(new Map()); setMileage(null); setAsk(null); setMail(null); setFailed({ matches: false, onboarding: false, mileage: false }); };
 
   // Feedback: started once signed in, so a note saved while signed out is sent now. Demo sends nothing.
   const [feedback, setFeedback] = useState<ReturnType<typeof startFeedback> | null>(null);
@@ -210,6 +217,14 @@ export function App() {
     setRequestedVisits((s) => new Set([...s, r.key]));
     asked(r.key);
   };
+  // Calendar links: [Key, payload, LINK | SKIP | UNLINK, Who, When]. The script in Julie's account does the linking.
+  const answerLink = async (action: "LINK" | "SKIP" | "UNLINK", key: string, payload: string) => {
+    if (!who) return;
+    await appendSend(sendRow(action, key, payload, who));
+    setAnswered((m) => new Map(m).set(key, action));
+    asked(key);
+    setSaid(action === "UNLINK" ? SAID.unlink : SAID.link);
+  };
   // Mark sent / Mark issued / Void a draft with no email: [Number, "", action, Who, When].
   const markInvoice = async (i: ArItem, action: MarkAction) => {
     if (!who) return;
@@ -256,8 +271,8 @@ export function App() {
   const work = useMemo(() => (model ? buildWork({
     today, txs: model.txs, latest: model.latest, invoices: model.invoices, deadlines: model.deadlines, payroll: model.payroll, kits: model.kits,
     closeBlockers: model.summary.closeBlockers, upcoming, outbox, outboxNote, matches, matchesFailed: failed.matches, onboarding, onboardingFailed: failed.onboarding,
-    requested, askedAt, requestedVisits, marked, matchAnswers, filed, approvalSent,
-  }) : null), [today, model, upcoming, outbox, outboxNote, matches, onboarding, failed, requested, askedAt, requestedVisits, marked, matchAnswers, filed, approvalSent]);
+    requested, askedAt, requestedVisits, marked, matchAnswers, filed, approvalSent, links: links.links, answered,
+  }) : null), [today, model, upcoming, outbox, outboxNote, matches, onboarding, failed, requested, askedAt, requestedVisits, marked, matchAnswers, filed, approvalSent, links, answered]);
 
   // Land where the link pointed (a group of work, opened if it is folded), else at the top.
   useLayoutEffect(() => {
@@ -291,7 +306,7 @@ export function App() {
     setScreen(s);
   };
   const filterByCode = (code: string) => { go("tx"); setFilter({ ...NO_FILTER, code }); };
-  const request = async (q: Exclude<Ask, { k: "book" | "check" }>) => {
+  const request = async (q: Exclude<Ask, { k: "book" | "check" | "link" | "unlink" }>) => {
     if (q.k === "create") await draftVisit(q.row);
     else if (q.k === "send") await requestSend("SEND", q.item);
     else if (q.k === "closeout") await closeOut(q.item);
@@ -308,7 +323,7 @@ export function App() {
     openKit: (k) => { go("kits"); setKitSel(deadlineKey(k)); },
     cancelSend: async (i) => { await requestSend("CANCEL", i); setSaid("Send cancelled. The email is back under Needs you."); },
     namesOn, forcedOff, turnNamesOn: () => { if (!namesOn) toggleNames(); },
-    mileage: mileage?.visits, latest: model.latest, accountNames: model.accountNames,
+    mileage: mileage?.visits, clients: links.clients, latest: model.latest, accountNames: model.accountNames,
   };
   const shell: ShellProps = { screen, who, work, busy, namesOn, forcedOff, go, onRefresh: () => { void load(true); }, onNames: toggleNames, onFeedback: () => feedback?.open(), onSignOut: doSignOut };
 
@@ -332,7 +347,7 @@ export function App() {
         {screen === "menu" && <MenuScreen {...shell} />}
       </Shell>
       {ask && (
-        <Sheets ask={ask} accounts={model.accounts} onClose={() => setAsk(null)} onRequest={request}
+        <Sheets ask={ask} accounts={model.accounts} onClose={() => setAsk(null)} onRequest={request} onLink={answerLink}
           onCheckOff={async (d, mark, note) => { await checkOff(d, mark, note); setSaid(SAID.check); }}
           onBook={async (tx, account, note) => { await saveDecision(tx, account, note); setSaid(SAID.book); }} />
       )}

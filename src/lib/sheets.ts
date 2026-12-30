@@ -14,6 +14,7 @@
 import { MILEAGE_SET_TAB, MILEAGE_TAB } from "./mileage.ts";
 import { MATCHES_TAB, statementYear, text, type Grid, type MatchChoice } from "./parse.ts";
 import { FILINGS_TAB } from "./filings.ts";
+import { LINKS_TAB } from "./links.ts";
 import { CODES_TAB } from "./names.ts";
 import { ONBOARDING_TAB } from "./onboarding.ts";
 import { OUTBOX_TAB, SEND_TAB } from "./outbox.ts";
@@ -173,6 +174,8 @@ export function createReader(
     async readOnboarding(): Promise<Grid | null> { return readGenerated(ONBOARDING_TAB); },
     // Mileage per upcoming visit and each patient's settings.
     async readMileage(): Promise<Grid | null> { return readGenerated(MILEAGE_TAB); },
+    // Who a calendar event can be linked to, and the links in force (codes only).
+    async readLinks(): Promise<Grid | null> { return readGenerated(LINKS_TAB); },
     // Writes: one appended row on App Decisions (a booking), App Send (an invoice approval), App Approvals
     // (a payroll run approve/revoke), App Filings (a filing recorded as done) or App Mileage Set (a mileage edit).
     async appendDecision(row: string[]): Promise<void> { return append(appendUrl(sheetId), row); },

@@ -3,11 +3,12 @@
 import { useState, type ReactNode } from "react";
 import type { CheckOff } from "../lib/filings.ts";
 import { mileageNote } from "../lib/mileage.ts";
+import { linkPayload } from "../lib/links.ts";
 import type { MarkAction } from "../lib/outbox.ts";
 import { accountPickerOrder, approveQuestion, decisionProblem, IGNORE, isPending, money, NEW_PREFIX, rejection, type Account, type Tx } from "../lib/parse.ts";
 import type { PayrollRun, RunAmount } from "../lib/payroll.ts";
 import { bankWords, bookingTarget, doubtWords, lineItems, stop } from "../lib/say.ts";
-import { billingLabel, confirmText, isMonthly, md, missingNote } from "../lib/upcoming.ts";
+import { billingLabel, confirmText, dayShort, isMonthly, md, missingNote, timeRange, type UpcomingRow } from "../lib/upcoming.ts";
 import { handOver } from "../lib/work.ts";
 import type { Deadline } from "../lib/deadlines.ts";
 import { useActions, type Ask } from "./actions.ts";
@@ -29,15 +30,26 @@ const CONFIRM_KEYS = ["gross", "fed_pit", "ca_pit", "sdi", "deferral", "match", 
 
 export interface SheetsProps {
   ask: Ask; accounts: Account[]; onClose: () => void;
-  onRequest: (a: Exclude<Ask, { k: "book" | "check" }>) => Promise<void>;
+  onRequest: (a: Exclude<Ask, { k: "book" | "check" | "link" | "unlink" }>) => Promise<void>;
+  onLink: (action: "LINK" | "SKIP" | "UNLINK", key: string, payload: string) => Promise<void>;
   onCheckOff: (d: Deadline, mark: CheckOff, note: string) => Promise<void>;
   onBook: (tx: Tx, account: string, note: string) => Promise<void>;
 }
 
-export function Sheets({ ask, accounts, onClose, onRequest, onCheckOff, onBook }: SheetsProps) {
+export function Sheets({ ask, accounts, onClose, onRequest, onCheckOff, onBook, onLink }: SheetsProps) {
   const label = useLabel(), a = useActions();
   if (ask.k === "book") return <BookSheet tx={ask.tx} accounts={accounts} onSave={(account, note) => onBook(ask.tx, account, note)} onClose={onClose} />;
   if (ask.k === "check") return <CheckSheet d={ask.deadline} mark={ask.mark} onSave={(note) => onCheckOff(ask.deadline, ask.mark, note)} onClose={onClose} />;
+  if (ask.k === "link") return <LinkSheet row={ask.row} onSave={(action, payload) => onLink(action, ask.row.key, payload)} onClose={onClose} />;
+  if (ask.k === "unlink") {
+    const l = ask.link;
+    return (
+      <Sheet title={l.code ? label(l.code) : "Not a visit"} cta="Undo" tone="record" onGo={() => onLink("UNLINK", l.key, "")} onClose={onClose}>
+        <p>Undo this for {dayShort(l.start)}, {timeRange(l.start, l.end)}?</p>
+        <Q>{l.kind === "LINK" ? "The visit goes back to the list to link. A billing setup this link made is switched off." : "The entry goes back to the list to link."}</Q>
+      </Sheet>
+    );
+  }
   const p = { onClose, onGo: () => onRequest(ask) };
   switch (ask.k) {
     case "create": {
@@ -112,6 +124,42 @@ function CheckSheet({ d, mark, onSave, onClose }: { d: Deadline; mark: CheckOff;
       <p>Mark it {mark === "Done" ? "done" : "not needed"}, for {d.period}?</p>
       <Q>This takes it off the list. The app files and pays nothing.</Q>
       <label className="field">Note, optional. No patient names<input value={note} onChange={(e) => setNote(e.target.value)} /></label>
+    </Sheet>
+  );
+}
+
+const NOT_A_VISIT = "skip";
+
+/** Who was an unlinked calendar event: a client (with a price, if they have none yet), or not a visit at all. */
+function LinkSheet({ row, onSave, onClose }: { row: UpcomingRow; onSave: (action: "LINK" | "SKIP", payload: string) => Promise<void>; onClose: () => void }) {
+  const label = useLabel(), a = useActions();
+  const [who, setWho] = useState(row.code);
+  const [price, setPrice] = useState("");
+  const client = a.clients.find((c) => c.code === who), needsPrice = !!client && client.price === null, amount = Number(price);
+  const byName = a.clients.filter((c) => c.code !== row.code).sort((x, y) => label(x.code).localeCompare(label(y.code), undefined, { numeric: true }));
+  const why = !who ? "Choose who it was." : needsPrice && !(amount > 0 && amount < 10000) ? "Enter the price per hour." : "";
+  const save = () => (who === NOT_A_VISIT ? onSave("SKIP", row.fingerprint) : onSave("LINK", linkPayload(row.fingerprint, who, needsPrice ? amount : null)));
+  const option = (code: string) => <option key={code} value={code}>{label(code)}</option>;
+  return (
+    <Sheet title="Who was this?" cta="Save" disabled={!!why} why={why} onGo={save} onClose={onClose}>
+      <p>{dayShort(row.start)}, {timeRange(row.start, row.end)}. {row.note && stop(row.note)}</p>
+      {!a.namesOn && !a.forcedOff && <p className="quiet">Clients show as codes. <button type="button" className="line" onClick={a.turnNamesOn}>Turn names on</button></p>}
+      <label className="field">Client
+        <select value={who} onChange={(e) => setWho(e.target.value)}>
+          <option value="">Choose</option>
+          <option value={NOT_A_VISIT}>Not a visit (nothing to bill)</option>
+          {row.code && <optgroup label="Suggested from the calendar title">{option(row.code)}</optgroup>}
+          <optgroup label="Already set up to bill">{byName.filter((c) => c.price !== null).map((c) => option(c.code))}</optgroup>
+          <optgroup label="Everyone else">{byName.filter((c) => c.price === null).map((c) => option(c.code))}</optgroup>
+        </select>
+      </label>
+      {needsPrice && (
+        <label className="field">Price per hour. They have none yet
+          <input type="number" inputMode="decimal" min="1" max="9999" value={price} onChange={(e) => setPrice(e.target.value)} />
+        </label>
+      )}
+      <Q>{who === NOT_A_VISIT ? "Every entry with this calendar title is left out. You can undo it."
+        : "Every visit with this calendar title goes to them, and you can undo it. Nothing is emailed. A visit that ended in the last day and a half is drafted by itself."}</Q>
     </Sheet>
   );
 }

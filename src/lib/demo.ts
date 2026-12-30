@@ -14,6 +14,7 @@ import {
 import { MATCHES_HEAD, type Grid } from "./parse.ts";
 import type { NameMap } from "./names.ts";
 import type { Tabs } from "./sheets.ts";
+import { LINKS_HEAD } from "./links.ts";
 import { addDays, md, UPCOMING_HEAD } from "./upcoming.ts";
 import type { Who } from "./who.ts";
 
@@ -84,7 +85,8 @@ export function demoUpcoming(today: string): Grid {
     [`M-${month}-CustomerB`, "Customer B", "monthly", `${month}-02T09:00-08:00`, `${monthEnd}T10:30-08:00`, "4.5", "3", "1012.50", `${month}-01`,
       `${monthEnd}T10:30-08:00`, "UPCOMING", "", `3 of 5 visits, 4.5 h, $1,012.50 so far, ready ${Number(monthEnd.slice(5, 7))}/${Number(monthEnd.slice(8))}; 2 without a visit note yet`,
       "fp-monthly-b", pub, JSON.stringify([visit("Customer B", d(-8)), visit("Customer J", d(-8), "Subjective,Assessment"), visit("Customer B", d(-5), "none"), visit("Customer B", d(-1), "")])],
-    ["UNLINKED", "", "", "", "", "", "2", "", "", "", "UNLINKED", "", "2 calendar event(s) in the window matched no customer", "", pub, ""],
+    ["U-demo-1", "Customer M", "", t(-5, "16:30"), t(-5, "17:30"), "", "1", "", "", "", "UNLINKED", "", "", "fp-u1", pub, ""],
+    ["U-demo-2", "", "", t(-3, "15:30"), t(-3, "16:30"), "", "1", "", "", "", "UNLINKED", "", "", "fp-u2", pub, ""],
   ];
 }
 
@@ -200,6 +202,13 @@ export function demoUpcomingFor(search: string, today: string): Grid {
       .map((r) => r.map((c, i) => (i === 15 && typeof c === "string" ? c.replaceAll('"a":0', '"a":1') : c)));
   }
   return [...g, more("V-demo-11", "Customer L", "DRAFTED", "9113", "fp-11"), more("V-demo-12", "Customer M", "READY", "", "")];
+}
+
+export function demoLinksFor(search: string, today: string): Grid {
+  if (param(search, "upcoming") === "none") return [];
+  const t = (n: number, hm: string) => `${addDays(today, n)}T${hm}-08:00`;
+  const clients = ["A", "B", "C", "D", "E", "F", "M"].map((c) => ["CLIENT", "", `Customer ${c}`, "", "", "", c === "M" ? "" : "200", ""]);
+  return [[...LINKS_HEAD], ...clients, ["LINK", "U-demo-0", "Customer C", "LINK", t(-8, "10:00"), t(-8, "11:00"), "", ""]];
 }
 
 export const demoOnboardingFor = (search: string): Grid => (param(search, "clear") === "1" ? [] : [["Code", "Status", "Needs"], ["Customer M", "New", "confirm new client; rate and billing"]]);

@@ -108,11 +108,11 @@
   "[{\"d\":\"2026-11-24\",\"c\":\"Customer A\",\"o\":0,\"n\":0,\"id\":\"\",\"f\":\"\",\"a\":0}]"
  ],
  [
-  "UNLINKED",
+  "U-2026-11-19-5e9c9aea",
   "",
   "",
-  "",
-  "",
+  "2026-11-19T12:00-08:00",
+  "2026-11-19T13:00-08:00",
   "",
   "1",
   "",
@@ -120,8 +120,8 @@
   "",
   "UNLINKED",
   "",
-  "1 calendar event(s) in the window matched no customer (add the title to calendar_titles, or wait for a visit note)",
   "",
+  "a3bd6c5ff76ae6fee30eef3a",
   "2026-11-18T03:30:00.000Z",
   ""
  ]

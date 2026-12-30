@@ -5,6 +5,7 @@
 import type { Deadline } from "./deadlines.ts";
 import { canCheckOff } from "./filings.ts";
 import { deadlinesForKit, failingTies, kitForDeadline, type Kit } from "./kits.ts";
+import type { AppLink } from "./links.ts";
 import type { OnboardingRow } from "./onboarding.ts";
 import { canApprove, notDone, type MarkAction, type OutboxItem, type OutboxRequest } from "./outbox.ts";
 import {
@@ -21,21 +22,21 @@ export type Part = "needs" | "waiting" | "closed";
 export type WorkScreen = "today" | "ar" | "deadlines" | "payroll" | "kits" | "tx";
 export const WORK_SCREENS: readonly WorkScreen[] = ["today", "ar", "deadlines", "payroll", "kits", "tx"];
 
-export type Kind = "visit" | "mail" | "draft" | "address" | "unlinked" | "owed" | "paid"
+export type Kind = "visit" | "mail" | "draft" | "address" | "unlinked" | "linked" | "owed" | "paid"
   | "match" | "deadline" | "run" | "leg" | "kit" | "bank" | "blocker" | "client";
 
 /** The one place that says whose work a kind is (Wade, 2026-12-29). It separates lists, it never restricts. */
 export const OWNER: Record<Kind, Lane> = {
-  visit: "Julie", mail: "Julie", draft: "Julie", address: "Julie", unlinked: "Julie", owed: "Julie", paid: "Julie",
+  visit: "Julie", mail: "Julie", draft: "Julie", address: "Julie", unlinked: "Julie", linked: "Julie", owed: "Julie", paid: "Julie",
   match: "Wade", deadline: "Wade", run: "Wade", leg: "Wade", kit: "Wade", bank: "Wade", blocker: "Wade", client: "Wade",
 };
 export const otherLane = (who: Lane): Lane => (who === "Julie" ? "Wade" : "Julie");
 /** Whose screen it mostly is: that person always sees the three parts there, even when they are empty. */
 export const homeLane = (s: WorkScreen, who: Lane): Lane => (s === "today" ? who : s === "ar" ? "Julie" : "Wade");
 
-export type NeedsGroup = "visitToday" | "mails" | "visits" | "drafts" | "run" | "legs" | "deadlines" | "kits" | "deposits" | "bank" | "outside";
+export type NeedsGroup = "visitToday" | "mails" | "visits" | "drafts" | "links" | "run" | "legs" | "deadlines" | "kits" | "deposits" | "bank" | "outside";
 export type WaitingGroup = "payment" | "goout" | "visit" | "first" | "date" | "forbank" | "hourly" | "nodate" | "later";
-export type ClosedGroup = "paid" | "emails" | "billed" | "lines" | "approval" | "cleared" | "filed" | "done" | "exempt";
+export type ClosedGroup = "paid" | "emails" | "billed" | "linked" | "lines" | "approval" | "cleared" | "filed" | "done" | "exempt";
 export type Group = NeedsGroup | WaitingGroup | ClosedGroup;
 
 export type VisitState = "create" | "retry" | "nokey" | "requested" | "coming" | "month" | "wave" | "drafted" | "billed";
@@ -46,7 +47,8 @@ type Body =
   | { kind: "mail"; number: string; code: string; amount: number; item: OutboxItem | null; visit?: UpcomingRow; state: MailState }
   | { kind: "draft"; invoice: ArItem; visit?: UpcomingRow; marked?: MarkAction }
   | { kind: "address"; note: VisitNote }
-  | { kind: "unlinked"; count: number }
+  | { kind: "unlinked"; row: UpcomingRow; state: "ask" | "retry" | "saving" }
+  | { kind: "linked"; link: AppLink; invoiced: string; undoing: boolean }
   | { kind: "owed"; invoice: ArItem }
   | { kind: "paid"; invoice: ArItem }
   | { kind: "match"; match: Match; answer?: MatchChoice }
@@ -84,6 +86,8 @@ export interface WorkInput {
   // This session only, in memory:
   requested: ReadonlyMap<string, OutboxRequest>; askedAt: ReadonlyMap<string, number>; requestedVisits: ReadonlySet<string>;
   marked: ReadonlyMap<string, MarkAction>; matchAnswers: ReadonlyMap<string, MatchChoice>;
+  links: readonly AppLink[]; // calendar events answered in the app (App Links)
+  answered: ReadonlyMap<string, "LINK" | "SKIP" | "UNLINK">; // this session, by App Upcoming key
   filed: ReadonlySet<string>; approvalSent: { action: ApprovalAction; fingerprint: string } | null;
 }
 
@@ -137,7 +141,17 @@ function visitEntries(i: WorkInput, push: Push): void {
     seen.add(id);
     push({ kind: "address", note }, { id, part: "needs", group: "outside", screens: ON_INVOICES });
   }
-  if (list.unlinked > 0) push({ kind: "unlinked", count: list.unlinked }, { id: "unlinked", part: "needs", group: "outside", screens: ON_INVOICES });
+  for (const row of rows.filter((r) => r.state === "UNLINKED" && r.key && r.start).sort((a, b) => a.start.localeCompare(b.start))) {
+    const said = i.answered.get(row.key), id = "unlinked:" + row.key;
+    const failed = !!said && said !== "UNLINK" && notDone(i.askedAt.get(row.key), row.published, i.now);
+    if (said && said !== "UNLINK" && !failed) push({ kind: "unlinked", row, state: "saving" }, { id, part: "waiting", group: "goout", screens: ON_INVOICES });
+    else push({ kind: "unlinked", row, state: failed ? "retry" : "ask" }, { id, part: "needs", group: "links", screens: ON_INVOICES });
+  }
+  for (const link of i.links) {
+    const month = (r: UpcomingRow) => (isMonthly(r) ? (r.invoiceDate || r.start).slice(0, 7) : visitDate(r));
+    const billed = rows.find((r) => r.code === link.code && r.number && month(r) === link.start.slice(0, isMonthly(r) ? 7 : 10));
+    push({ kind: "linked", link, invoiced: billed?.number ?? "", undoing: i.answered.get(link.key) === "UNLINK" }, { id: "linked:" + link.key, part: "closed", group: "linked", screens: ON_INVOICES });
+  }
 }
 
 function invoiceEntries(i: WorkInput, push: Push): void {
@@ -264,9 +278,9 @@ function booksEntries(i: WorkInput, push: Push): void {
 
 // Position in a list. In Needs a late payroll run and late payments come first, then late deadlines, then what is due soon.
 const ORDER: Record<Group, number> = {
-  visitToday: 0, mails: 1, visits: 2, drafts: 3, legs: 11, run: 13, deadlines: 14, kits: 15, deposits: 16, bank: 17, outside: 18,
+  visitToday: 0, mails: 1, visits: 2, drafts: 3, links: 4, legs: 11, run: 13, deadlines: 14, kits: 15, deposits: 16, bank: 17, outside: 18,
   payment: 0, goout: 1, visit: 2, first: 3, date: 4, forbank: 5, hourly: 6, nodate: 7, later: 8,
-  paid: 0, emails: 1, billed: 2, lines: 3, approval: 4, cleared: 5, filed: 6, done: 7, exempt: 8,
+  paid: 0, emails: 1, billed: 2, linked: 2.5, lines: 3, approval: 4, cleared: 5, filed: 6, done: 7, exempt: 8,
 };
 const place = (e: Entry): number => (e.part === "needs" && e.late && e.group === "run" ? 10 : e.part === "needs" && e.late && e.group === "deadlines" ? 12 : ORDER[e.group]);
 
@@ -316,7 +330,7 @@ export function badge(w: Work, who: Lane, screen: string): Badge {
 /** Has an action of its own: never one that records something done elsewhere, never a doubtful deposit, never a bank line. */
 export function canLead(e: Entry): boolean {
   switch (e.kind) {
-    case "visit": case "run": case "leg": case "kit": return true;
+    case "visit": case "unlinked": case "run": case "leg": case "kit": return true;
     case "mail": return !!e.item;
     case "match": return e.match.confidence === "high";
     case "deadline": return !!e.kit || e.toPayroll;
@@ -356,7 +370,7 @@ export function fenceLines(v: View): FenceLine[] {
   };
   const lines = v.who === "Julie" ? [
     line("visits", "Visits to invoice", "ar", v.needs, "visitToday", "visits"), line("mails", "Invoice emails to approve", "ar", v.needs, "mails"),
-    line("drafts", "Drafts with no email", "ar", v.needs, "drafts"), line("outside", "Calendar fixes", "ar", v.needs, "outside"),
+    line("drafts", "Drafts with no email", "ar", v.needs, "drafts"), line("links", "Calendar visits to link", "ar", v.needs, "links"), line("outside", "Calendar fixes", "ar", v.needs, "outside"),
     line("payment", "Waiting for payment", "ar", v.waiting, "payment"), line("goout", "Invoices going out", "ar", v.waiting, "goout"),
     line("visit", "Visits coming up", "ar", v.waiting, "visit"), line("closed", "Sent, paid or invoiced", "ar", v.closed),
   ] : [

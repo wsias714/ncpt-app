@@ -4,6 +4,7 @@ import { createContext, useContext } from "react";
 import type { Deadline } from "../lib/deadlines.ts";
 import type { CheckOff } from "../lib/filings.ts";
 import type { Kit } from "../lib/kits.ts";
+import type { AppLink, LinkClient } from "../lib/links.ts";
 import type { MileageVisit } from "../lib/mileage.ts";
 import type { MarkAction, OutboxItem } from "../lib/outbox.ts";
 import type { ArItem, Decision, Match, MatchChoice, Tx } from "../lib/parse.ts";
@@ -19,7 +20,9 @@ export type Ask =
   | { k: "match"; match: Match; choice: MatchChoice }
   | { k: "check"; deadline: Deadline; mark: CheckOff }
   | { k: "run"; action: ApprovalAction; run: PayrollRun }
-  | { k: "book"; tx: Tx };
+  | { k: "book"; tx: Tx }
+  | { k: "link"; row: UpcomingRow }
+  | { k: "unlink"; link: AppLink };
 
 export interface Actions {
   today: string; year: string;
@@ -30,6 +33,7 @@ export interface Actions {
   cancelSend: (i: OutboxItem) => Promise<void>;
   namesOn: boolean; forcedOff: boolean; turnNamesOn: () => void;
   mileage: ReadonlyMap<string, MileageVisit> | undefined;
+  clients: LinkClient[]; // who an unlinked calendar event can be linked to
   latest: Map<string, Decision>; accountNames: Map<string, string>;
 }
 export const ActionsContext = createContext<Actions | null>(null);
