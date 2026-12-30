@@ -2,14 +2,14 @@
 // Codes only: names are swapped in at display time, and only when names are on.
 import { text, toNumber, type Grid } from "./parse.ts";
 
-export interface ClientRow { month: string; code: string; invoiced: number; collected: number; visits: number; invoices: number }
+export interface ClientRow { month: string; code: string; invoiced: number; collected: number; visits: number; invoices: number; hours: number }
 
 export function parseClients(grid: Grid): ClientRow[] {
   const h = grid.findIndex((r) => text(r?.[0]) === "Month" && text(r?.[1]) === "Code");
   if (h < 0) return [];
   return grid.slice(h + 1).filter((r) => Array.isArray(r) && /^\d{4}-\d{2}$/.test(text(r[0]))).map((r) => ({
     month: text(r[0]), code: text(r[1]), invoiced: toNumber(r[2]) ?? 0, collected: toNumber(r[3]) ?? 0,
-    visits: toNumber(r[4]) ?? 0, invoices: toNumber(r[5]) ?? 0,
+    visits: toNumber(r[4]) ?? 0, invoices: toNumber(r[5]) ?? 0, hours: toNumber(r[6]) ?? 0,
   }));
 }
 

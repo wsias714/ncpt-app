@@ -7,7 +7,7 @@ const rows = parseClients(clientsFixture);
 describe("clients", () => {
   it("parses rows and tolerates an empty tab", () => {
     expect(rows).toHaveLength(9);
-    expect(rows[4]).toEqual({ month: "2030-01", code: "Customer V", invoiced: 2600, collected: 0, visits: 13, invoices: 1 });
+    expect(rows[4]).toEqual({ month: "2030-01", code: "Customer V", invoiced: 2600, collected: 0, visits: 13, invoices: 1, hours: 13 });
     expect(parseClients([])).toEqual([]);
     expect(clientYears(rows)).toEqual(["2030", "2029"]);
   });

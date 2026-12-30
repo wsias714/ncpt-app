@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useActions } from "../components/actions.ts";
+import { Months, Week } from "../components/Ahead.tsx";
 import { ProfitChart } from "../components/Chart.tsx";
 import { useLabel } from "../components/NamesContext.tsx";
 import { FixRow, NeedsList } from "../components/Needs.tsx";
 import { ClosedZone, FenceBox, Index, NeedsZone, NothingNeeds, Split, WaitingZone } from "../components/Parts.tsx";
 import { ClosedList, WaitingList } from "../components/Rest.tsx";
 import type { Screen } from "../components/Shell.tsx";
-import { PeriodTabs, Sum } from "../components/ui.tsx";
+import { PeriodTabs, Sum, TextTabs } from "../components/ui.tsx";
 import { dayLabel, nextDeadline } from "../lib/deadlines.ts";
 import type { Model } from "../lib/model.ts";
 import { invoiceStats, money, payrollSwingNote, periodWindow, profitPoints, totals, wagesTotal, type Period } from "../lib/parse.ts";
@@ -68,20 +69,38 @@ function Numbers({ m, go }: { m: Model; go: (s: Screen) => void }) {
   );
 }
 
+type Tab = "today" | "week" | "months";
+const TABS = [["today", "Today"], ["week", "Week ahead"], ["months", "Months"]] as const;
+
 export function TodayScreen({ m, who, work, rows }: { m: Model; who: Who; work: Work; rows: UpcomingRow[] | null }) {
   const label = useLabel(), a = useActions();
+  const [tab, setTab] = useState<Tab>("today");
+  const year = (m.summary.asOf || a.today).slice(0, 4);
+  const earned = totals(periodWindow(m.monthly, m.summary.asOf || a.today, "YTD").rows).income;
   const visits = agenda(rows ?? [], a.today), mine = view(work, who, "today"), theirs = view(work, otherLane(who), "today"), lines = fenceLines(theirs);
   const head = (
     <>
-      <div className="head"><h1 className="t-day">{longDay(a.today)}</h1></div>
-      {rows === null && <div className="head"><p className="late">Today's visits could not load. Tap Refresh.</p></div>}
-      {visits.length > 0 && (
+      <div className="head">
+        <h1 className="t-day">{longDay(a.today)}</h1>
+        {m.monthly.length > 0 && <button type="button" className="line earned" onClick={() => setTab("months")}>{money(earned)} earned in {year}</button>}
+        <TextTabs label="Show" value={tab} onChange={setTab} options={TABS} />
+      </div>
+      {tab === "today" && rows === null && <div className="head"><p className="late">Today's visits could not load. Tap Refresh.</p></div>}
+      {tab === "today" && visits.length > 0 && (
         <ul className="agenda" aria-label="Visits today">{visits.map((v, n) => <li key={n}><span>{timeOf(v.time)}</span><span>{v.codes.map(label).join(", ")}</span></li>)}</ul>
       )}
     </>
   );
   if (!m.summary.present && m.txs.length === 0 && m.invoices.length === 0 && !work.entries.length) {
     return <>{head}<div className="head"><p>The books have not been published to the app yet. Check back after the next publish.</p></div></>;
+  }
+  if (tab !== "today") {
+    return (
+      <div className="solo">
+        {head}
+        <div className="zone ahead">{tab === "week" ? <Week rows={rows} work={work} who={who} /> : <Months clients={m.clients} monthly={m.monthly} rows={rows} />}</div>
+      </div>
+    );
   }
   return (
     <>

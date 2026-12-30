@@ -528,3 +528,20 @@ fieldset.field { border: 0; padding: 0; margin: var(--s4) 0 0; }
 .yoy thead td { border: 0; }
 body > .unseen { top: 0; left: 0; }
 h1.t-lead.long, h3.t-lead.long { font-size: 32px; line-height: 1.12; }
+
+/* ---- Today's other views: the week ahead and the year by month ---- */
+.earned { display: block; margin-top: var(--s2); }
+.solo .zone.ahead { padding-top: var(--s6); }
+.week .day { margin-top: var(--s7); border-top: 1px solid var(--rule); padding-top: var(--s4); }
+.week .agenda { padding: var(--s2) 0 0; }
+.week .day > .t-small { margin-top: var(--s2); }
+.due { margin-top: var(--s2); }
+.due li { display: flex; justify-content: space-between; gap: var(--s4); padding: 6px 0; font-size: 15px; color: var(--ink-2); }
+.months .totals { display: flex; flex-wrap: wrap; gap: var(--s5) var(--s7); margin: var(--s5) 0 var(--s7); }
+.months .totals dt { color: var(--ink-2); font-size: 15px; }
+.months .totals dd { margin: 0; font: var(--light) 34px/1.15 var(--display); }
+.months table { width: 100%; border-collapse: collapse; }
+.months th, .months td { padding: 14px 0 14px var(--s3); text-align: right; border-bottom: 1px solid var(--rule); font-weight: 400; vertical-align: baseline; }
+.months th:first-child { text-align: left; padding-left: 0; }
+.months thead th { color: var(--ink-2); font-size: 15px; padding-top: 0; }
+.months th small { display: block; color: var(--ink-2); font-size: 13px; }
