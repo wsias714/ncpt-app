@@ -16,3 +16,4 @@ npm-debug.log*
 .claude/
 .idea/
 .pytest_cache/
+design/shots/

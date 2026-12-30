@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NCPT Books, redesign mock-up (made-up people and amounts)</title>
+<link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+<div id="root"></div>
+<div id="over"></div>
+<script>
+/* A static mock. Every person, amount and address is invented. Screens by hash:
+   #home-julie #home-wade #home-clear #invoices #invoices-wade #invoices-namesoff #preview #preview-confirm #match-low #due #due-julie
+   #books #books-julie #booking #reports #payroll #menu #who
+   Whoever was chosen last stays signed in. Opened directly, Invoices is Julie's; Due, Books, Payroll, Reports and Menu are Wade's.
+   Julie's work and Wade's work never share a list, a count or a primary button (Wade, 2026-12-29). */
+const N = { C: "Eleanor & Theodore Whitcombe", A: "Marguerite Oakhurst", I: "Percival Thornbury", K: "Winifred Ashdown", F: "Ignatius Bellweather",
+  D: "Desmond Fairweather", E: "Philippa Stonebridge", G: "Cordelia Marsh", B: "Rosalind Achterberg", H: "Ambrose Penhallow", L: "Beatrix Holloway", M: "Clementine Farrow" };
+/* What needs each person, by screen. The same numbers feed the bar, the rail, the Menu and the index. */
+const COUNTS = { Julie: { invoices: 7 }, Wade: { invoices: 2, due: 4, payroll: 2, books: 4 } }, OVERDUE = { due: 1, payroll: 1 };
+let names = true, who = null, home = "home-julie", CT = {};
+const as = (p) => { who = p; home = "home-" + p.toLowerCase(); CT = COUNTS[p]; return p === "Wade"; };
+const nm = (k) => (names ? N[k] : "Customer " + k).replace("&", "&amp;");
+const go = (h, t, c = "line") => `<button class="${c}" data-go="${h}">${t}</button>`;
+const ask = (s, t, c = "outline") => `<button class="${c}" data-sheet="${s}">${t}</button>`;
+/* The other person's work keeps its actions, but as text: a box always means you. */
+const unbox = (h) => h.replace(/class="(solid|outline)"/g, 'class="line"');
+
+/* ---- Needs you. Each entry: name, amount, what to know, what to do ---- */
+const item = (x, lead) => lead
+  ? `<div class="lead">${x.when ? `<div class="late">${x.when}</div>` : ""}<h3 class="t-lead">${x.name}</h3>${x.amt ? `<div class="amt">${x.amt}</div>` : ""}<p class="say">${x.say}</p>${x.solid}${x.or ? `<div>${x.or}</div>` : ""}</div>`
+  : `<div class="item"${x.on ? " aria-current=true" : ""}><div class="pair"><h3 class="t-name">${x.name}</h3>${x.amt ? `<span class="amt">${x.amt}</span>` : ""}</div><p class="say">${x.say}</p><div class="acts ${x.how ?? ""}">${x.acts}</div>${x.apart ? `<div class="apart">${x.apart}</div>` : ""}</div>`;
+
+const J = () => ({
+  visit: { name: nm("C"), amt: "$200.00", say: `Visit today, 8:00-9:00, billed at the visit. Create the invoice, then hand it over.`,
+    solid: ask("create-C", "Create invoice", "solid"), acts: ask("create-C", "Create invoice") },
+  mailA: { name: nm("A"), amt: "$300.00", say: `Invoice 9101 is drafted. Read the email, then approve it. <b class="nowrap">Note complete.</b>`, acts: go("preview", "Read the email", "outline") },
+  mailI: { name: nm("I"), amt: "$450.00", say: `Invoice 9102 is drafted. <span class="late">There is no recipient on the draft.</span>`, acts: go("preview", "Read the email", "outline") },
+  over: { name: nm("K"), amt: "$300.00", say: `Visit Mon 12/28, 9:00-10:30. <span class="late">No note yet.</span> Bill only if the visit happened as booked.`, acts: ask("create-K", "Create invoice") },
+  mark: { name: nm("F"), amt: "$200.00", say: `Invoice 9103, dated 12/28, has no email. How did it get to them? Note filed, blank: O2.`,
+    acts: ask("handed", "Handed it over") + ask("other", "Sent it another way"), apart: `<a class="line" href="#invoices">Open note</a>` + ask("void", "Void this invoice", "line danger") },
+});
+const fix = (a, b) => `<li><div class="wrow"><span>${a}</span><span></span><span class="t-small wide">${b}</span></div></li>`;
+const outside = (rows) => `<div class="group"><h3 class="t-group">To fix outside the app</h3><ul class="wait">${rows}</ul></div>`;
+const calendar = () => outside(fix(`${nm("E")}, Wed 12/30`, "Add the address to the calendar event") + fix("2 calendar events not linked to a customer", "Add the calendar title to the customer, or wait for a visit note"));
+const blocker = () => fix("December bank rec is off by $12.00", "Blocks closing the month. Fix it in the books");
+const client = () => fix(`${nm("M")}, new client`, "Confirm new client, in the Client Roster tab of the NCPT Books sheet");
+const W = () => ({
+  run: { name: "Payroll run 2026Q4", when: "Tue, Dec 22, 7 days late", say: `Not approved. No check is blocking it. Review the figures, then approve.`,
+    solid: go("payroll", "Open the payroll run", "solid"), acts: go("payroll", "Open the payroll run", "outline") },
+  pay: { name: "Pay the cash paycheck", amt: "$865.50", say: `<span class="late">Was due Tue, Dec 22, 7 days late.</span> The bank does not show it yet.`, acts: go("payroll", "Open the payroll run", "outline") },
+  wc: { name: "Workers comp audit form", say: `<span class="late">Due Sat, Dec 26, 3 days late.</span> For 2026. Insurer portal, state.`, how: "far", acts: ask("done", "Mark done") + ask("notneeded", "Not needed", "line") },
+  lic: { name: "Business license renewal", say: `Due Mon, Jan 4, in 6 days. For 2027. City portal, local.`, how: "far", acts: ask("done", "Mark done") + ask("notneeded", "Not needed", "line") },
+  m1: { name: "$1,350.00, Zelle", say: `Deposited 12/28. Looks like invoice 9104, <b>${nm("C")}</b>, $1,350.00. Amount equals the invoice total and the payer matches earlier payments. High confidence.`,
+    solid: ask("match1", "Approve", "solid"), or: ask("nomatch1", "Not this one", "line"), acts: ask("match1", "Approve") + ask("nomatch1", "Not this one", "line") },
+  m2: { name: "$200.50, mobile deposit", say: `<span class="late">Low confidence.</span> Deposited 12/27. Might be invoice 9105, <b>${nm("D")}</b>, $200.00, but the payer is new and it is $0.50 over. Could also be ${nm("E")}, invoice 9106.`,
+    how: "even", acts: ask("match2", "Approve") + ask("nomatch2", "Not this one") },
+});
+const bank = (d, amt, s, bad = "") => `<li class="brow"><span class="d">${d}</span><span class="a nowrap">${amt}</span><span class="s">${s}</span>${ask("booking", "Book it")}${bad ? `<span class="e late">${bad}</span>` : ""}</li>`;
+const toBook = () => `<ul class="wait">${bank("MYSTERY CHARGE 0117", "-$12.50", "12/27, Checking")}${bank("HARBOR PARKING 22", "-$18.00", "12/23, Card")}${bank("SAVINGS TRANSFER 0002", "$25.00", "12/21, Checking", "The last change was not applied: say why it is ignored.")}</ul>`;
+
+/* ---- Waiting: the name, and what it is waiting on ---- */
+const w = (a, b, c = "", d = "", cls = "") => `<li><div class="wrow"><span>${a}</span><span class="nowrap">${b}</span>${c || d ? `<span class="t-small">${c}</span><span class="t-small ${cls} nowrap">${d}</span>` : ""}</div></li>`;
+const leg = (a, amt, sub, act, say) => `<li><div class="wrow leg"><span>${a}</span><span class="nowrap">${amt}</span><span class="t-small">${sub}</span><button class="line" aria-label="${say}">${act}</button></div></li>`;
+const gr = (t, n, b) => `<div class="group"><h3 class="t-group"><span>${t}</span><span class="quiet">${n}</span></h3>${b}</div>`;
+const g = (t, n, rows) => gr(t, n, `<ul class="wait">${rows}</ul>`);
+const visits = (all) => (all ? w(nm("D"), "$200.00", "Today, 6:00-7:00 pm, per visit", "Not started") : "")
+  + w(nm("E"), "$300.00", "Wed 12/30, 11:30 am-1:00 pm, per visit", "Not started") + w(nm("G"), "$200.00", "Thu 12/31, 10:00-11:00, bill in Wave", "Not started")
+  + w(nm("B"), "$1,012.50", "3 visits, 4.5 h so far, monthly. 1 note to check", "Bills 12/31");
+const owed = () => g("For payment", "$2,150.00", w(nm("E"), "$600.00", "Invoice 9106, sent 11/9, due 12/9", "20 days late", "late") + w(nm("D"), "$200.00", "Invoice 9105, issued 12/20, due 12/20", "9 days late", "late")
+  + w(nm("C"), "$1,350.00", "Invoice 9104, sent 11/28, due 12/29", "Due today"));
+const applying = () => w("PAPER &amp; INK CO", "-$45.20", "Will be booked to Supplies", "Within the hour");
+
+/* ---- Closed: folded ---- */
+const fold = (t, n, rows) => `<details><summary class="fold"><span class="tick">${t}</span><span class="quiet">${n}</span></summary><ul class="wait">${rows}</ul></details>`;
+const more = (t, n, body) => `<details><summary class="fold"><span>${t}</span><span class="quiet">${n}</span></summary><div class="inner">${body}</div></details>`;
+const paid = (n = 2) => fold("Paid, last 30 days", n, w(nm("I"), "$400.00", "Invoice 9108, paid 12/25", "Cash") + w(nm("A"), "$900.00", "Invoice 9107, paid 12/17", "$899.50 + $0.50"));
+const booked = () => fold("Bank lines, last 7 days", 3, w("SOFTWARE SUBSCRIPTION", "-$19.99", "12/26, Card", "Software") + w("MOBILE DEPOSIT", "$450.00", "12/24, Checking", "Therapy income") + w("UTILITY CO", "-$80.00", "12/23, Checking", "Utilities"));
+const billed = () => fold("Visits already invoiced", 2, w(nm("A"), "$200.00", "Fri 1/1, 9:00-10:00, invoice 9110", "Sent") + w(nm("H"), "$200.00", "Sun 1/3, 4:00-5:00 pm, invoice 9112", "Paid"));
+
+const late = (n) => (n ? `<em class="late">${n} late</em>` : "");
+const jump = (h, t, n, l) => (n === undefined ? "" : `<button data-jump="${h}"><span>${t}</span> <b>${n}</b>${late(l)}</button>`);
+const idx = (a, b, c, l = 0) => `<div class="index" aria-label="Jump to">${jump("needs", "Needs you", a)}${jump("waiting", "Waiting", b, l)}${jump("closed", "Closed", c)}</div>`;
+const needs = (n, body) => `<section class="zone needs" id="needs"><h2 class="t-section said">Needs you <span>${n}</span></h2>${body}</section>`;
+const waiting = (n, body, l = 0) => `<section class="zone waiting" id="waiting"><h2 class="t-section">Waiting <span>${late(l)}${n}</span></h2>${body}</section>`;
+const closed = (n, body) => `<section class="zone closed" id="closed"><h2 class="t-section">Closed <span>${n}</span></h2><div class="shut">${body}</div></section>`;
+/* The other person's work: behind a line, outside your lists and counts, no boxed buttons */
+const fence = (p, body) => `<aside class="fence" aria-label="For ${p}"><h2 class="t-name">For ${p}</h2><p class="t-small quiet">Not in your count.</p>${unbox(body)}</aside>`;
+const links = (rows) => `<ul class="wait">${rows.map(([t, c, h, body]) => `<li>${body ? `<details><summary><div class="wrow"><span>${t}</span><span class="quiet">${c}</span></div></summary><ul class="within">${body}</ul></details>` : `<button class="wrow" data-go="${h}"><span>${t}</span><span class="quiet">${c}</span></button>`}</li>`).join("")}</ul>`;
+const split = (left, right, only = "") => `<div class="split"><div class="left">${left}</div><div class="right ${only}">${right}</div></div>`;
+/* A screen where nothing is yours: say so, then the other person's whole flow inside the fence */
+const theirsOnly = (h, body) => `<div class="solo">${h}<section class="zone needs"><p class="t-name">Nothing here is yours, ${who}.</p>${fence(who === "Julie" ? "Wade" : "Julie", body)}</section></div>`;
+
+/* ---- The numbers ---- */
+const chart = () => {
+  const big = matchMedia("(min-width:1000px)").matches, CW = big ? 520 : 350, CH = big ? 236 : 196, step = (CW - 50) / 5;
+  const m = ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], b = [4100, 3600, 5200, 4700, 5600, 3180], a = [4100, 1500, 5200, 4700, 3300, 2760];
+  const X = (i) => 6 + i * step, Y = (v) => CH - 34 - v / 6000 * (CH - 56), P = (s, f, t) => s.slice(f, t + 1).map((v, i) => `${X(f + i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
+  const line = (s, c) => `<g fill="none" stroke="var(${c})" stroke-width="1.75"><polyline points="${P(s, 0, 4)}"/><polyline points="${P(s, 4, 5)}" stroke-dasharray="4 4"/></g><circle cx="${X(5)}" cy="${Y(s[5])}" r="3.5" fill="var(--paper)" stroke="var(${c})" stroke-width="1.75"/>`;
+  return `<svg class="chart" viewBox="0 0 ${CW} ${CH}" style="max-width:${CW}px" role="img" aria-label="Monthly profit before and after owner pay, July to December so far"><line x1="0" x2="${X(5)}" y1="${CH - 34}" y2="${CH - 34}" stroke="var(--edge)" stroke-width="1"/>${line(a, "--sea")}${line(b, "--ink")}
+  <text x="0" y="${Y(4100) - 12}">$4.1k</text><text x="${X(5) + 8}" y="${Y(3180) - 2}">$3.2k</text><text x="${X(5) + 8}" y="${Y(2760) + 15}">$2.8k</text>${m.map((t, i) => `<text x="${i ? X(i) : 0}" y="${CH - 10}" text-anchor="${i ? "middle" : "start"}">${t}</text>`).join("")}</svg>
+  <div class="key"><span><i style="border-color:var(--ink)"></i>Before owner pay</span><span><i style="border-color:var(--sea)"></i>After owner pay</span></div>
+  <p class="t-small quiet" style="margin-top:8px">Tap a month to see both values. Dashed: this month so far.</p>`;
+};
+const pick = (label, on, all, wrap = "") => `<div class="periods ${wrap}" role="group" aria-label="${label}">${all.map((t) => `<button aria-pressed="${t === on}"><span>${t}</span></button>`).join("")}</div>`;
+const periods = (on) => pick("Period", on, ["1M", "3M", "6M", "12M", "YTD"]);
+const L = (a, b, c = "") => `<div class="${c}"><span>${a}</span><span class="nowrap">${b}</span></div>`;
+const numbers = () => `<section class="numbers"><h2 class="t-section">The numbers</h2><div class="cols"><div>
+  ${periods("1M")}<div class="figure">$2,760.40</div><p class="quiet" style="margin-top:8px">Profit this month so far, cash basis. Before owner pay: $3,180.40 (net wages $420.00, 401k $0.00).</p>${chart()}</div>
+  <div><div class="ledger">${L("Cash", "$10,427.63")}${L("Owed to us", "$2,150.00")}${L("Card owed", "$250.00")}${L("Mileage owed, pay by 1/15", "$40.00")}${L("Payroll still owed", "$75.00")}${L("Paid to us, last 30 days", "$1,300.00")}</div>
+  <details><summary class="line">Wages paid, year to date: $5,550.00</summary><div class="ledger" style="margin-top:0">${L("Gross wages", "$5,000.00")}${L("Employer taxes", "$400.00")}${L("401k match", "$150.00")}${L("Owner pay: net wages", "$4,500.00")}${L("Owner pay: 401k", "$150.00")}</div></details>
+  <p class="t-small quiet" style="margin-top:16px">Books closed through November. 1 blocker for December. As of Dec 29.</p>${go("reports", "Open reports")}</div></div></section>`;
+
+/* ---- Shell ---- */
+const NAVS = [["home", "Today"], ["invoices", "Invoices"], ["due", "Due"], ["books", "Books"], ["menu", "Menu"]];
+const GROUPS = [[["home", "Today"], ["invoices", "Invoices"], ["mileage", "Mileage"]], [["due", "Due"], ["payroll", "Payroll run"], ["kits", "Filing kits"]], [["books", "Books"], ["reports", "Reports"], ["clients", "Clients"]]];
+const LIT = { payroll: "due", kits: "due", mileage: "invoices", reports: "menu", clients: "menu" };
+const nav = ([h, t], on) => `<button data-go="${h === "home" ? home : h}" ${on === h ? "aria-current=page" : ""}><span>${t}</span>${CT[h] ? `<sup${OVERDUE[h] ? ` class="late"` : ""}>${CT[h]}</sup>` : ""}</button>`;
+const tabs = (on) => `<nav class="tabs" aria-label="Main">${NAVS.map((n) => nav(n, LIT[on] ?? on)).join("")}</nav>`;
+const flip = () => `<button class="switch" role="switch" aria-checked="${names}" data-names><span>Names</span><i></i></button>`;
+const rail = (on) => `<nav class="rail" aria-label="Main"><div><div class="mark">NCPT Books</div>${GROUPS.map((x) => `<ul>${x.map((n) => `<li>${nav(n, on)}</li>`).join("")}</ul>`).join("")}</div>
+  <div class="set">${flip()}<button class="line">Refresh</button><button class="line">Feedback</button><button class="line">Sign out</button><small>Signed in as ${who}</small></div></nav>`;
+const page = (on, body) => `<div class="app">${rail(on)}<div><header class="top"><div class="mark">NCPT Books</div><button class="line">Refresh</button>${flip()}</header><main>${body}</main></div></div>${tabs(on)}`;
+const head = (t, p = "") => `<div class="head"><h1 class="t-page">${t}</h1>${p ? `<p>${p}</p>` : ""}</div>`;
+const homeHead = () => `<div class="head"><h1 class="t-day">Tuesday, December&nbsp;29</h1></div><ul class="agenda" aria-label="Visits today"><li><span>8:00 am</span><span>${nm("C")}</span></li><li><span>6:00 pm</span><span>${nm("D")}</span></li></ul>`;
+
+const S = {
+  "home-julie"() { as("Julie"); const j = J();
+    return page("home", split(homeHead() + idx(7, 6, 4, 2) + needs(7, item(j.visit, 1) + item(j.mailA) + item(j.mailI) + item(j.over) + item(j.mark) + calendar()
+      + fence("Wade", links([["Payroll run and payment, late", 2, "payroll"], ["Deadlines late or due this week", 2, "due"], ["Deposits to OK", 2, "invoices"], ["Bank lines to book", 3, "books"], ["Fixes outside the app", 2, "", blocker() + client()], ["Waiting on a date or an update", 2, "due"]]))),
+      waiting(6, owed() + g("For the visit", 3, visits()), 2) + closed(4, paid() + billed())) + numbers()); },
+  "home-wade"() { as("Wade"); const x = W();
+    return page("home", split(homeHead() + idx(11, 2, 3) + needs(11, item(x.run, 1) + item(x.pay) + item(x.wc) + item(x.lic) + gr("Deposits to OK", 2, item(x.m1) + item(x.m2)) + gr("Bank lines to book", 3, toBook()) + outside(blocker() + client())
+      + fence("Julie", links([["Visits to invoice", 2, "invoices"], ["Invoice emails to approve", 2, "invoices"], ["Drafts with no email", 1, "invoices"], ["Calendar fixes", 2, "invoices"], ["Waiting for payment, 2 late", 3, "invoices"], ["Visits coming up", 3, "invoices"]]))),
+      waiting(2, g("For something else first", 1, w("Federal tax deposit Q4", "Jan 15", "Blocked: Q4 payroll not run yet", "17 days")) + g("For the hourly update", 1, applying())) + closed(3, booked())) + numbers()); },
+  "home-clear"() { as("Julie"); CT = {};
+    return page("home", split(homeHead() + idx(0, 4, 4) + needs(0, `<div class="lead"><h3 class="t-lead">Nothing needs you, Julie.</h3><p class="say">Next is ${nm("D")}, today at 6:00 pm. The invoice drafts itself when the visit ends.</p></div>${fence("Wade", links([["Bank lines to book", 1, "books"]]))}`),
+      waiting(4, g("For payment", "$1,350.00", w(nm("C"), "$1,350.00", "Invoice 9104, sent 11/28, due 12/29", "Due today")) + g("For the visit", 3, visits())) + closed(4, paid() + billed())) + numbers()); },
+
+  /* The email being read has the big name and the solid button, so the list has neither while one is open. */
+  invoices(open = 0) { const wade = as(who ?? "Julie"), j = J(), x = W(); if (open) j.mailA.on = 1;
+    const mail = gr("Emails to approve", 2, names ? item(j.mailA) + item(j.mailI) : `<p class="quiet">An email shows who it goes to, so you can only read it with names on.</p><div class="acts"><button class="outline" data-names>Turn names on</button></div>
+      <ul class="wait" style="margin-top:24px">${w(nm("A"), "$300.00", "Invoice 9101, drafted")}${w(nm("I"), "$450.00", "Invoice 9102, drafted")}</ul>`);
+    const rest = gr("Visits to invoice", 1, item(j.over)) + gr("Drafts with no email", 1, item(j.mark)) + calendar();
+    const wait = owed() + g("To go out", 1, leg(nm("L"), "$200.00", "Invoice 9113, sends within a minute", "Cancel send", "Cancel sending invoice 9113")) + g("For the visit", 4, visits(1));
+    const shut = paid("$1,300.00") + fold("Emails sent, last 30 days", 2, w(nm("D"), "$300.00", "Invoice 9100", "12/2") + w(nm("C"), "$1,350.00", "Invoice 9104", "11/28")) + billed();
+    const miles = `<p class="t-small quiet" style="margin-top:24px">Mileage counts from filed visit notes.</p>${go("mileage", "Mileage by day")}`;
+    const list = head("Invoices") + (wade
+      ? idx(2) + needs(2, item(x.m1, !open) + gr("More deposits to OK", 1, item(x.m2)) + fence("Julie", gr("Visit today", 1, item(j.visit)) + mail + rest + `<div class="folds">${more("Waiting, 2 late", 8, wait)}${more("Closed", 6, shut)}</div>` + miles))
+      : idx(7, 8, 6, 2) + needs(7, item(j.visit, !open) + mail + rest + fence("Wade", gr("Deposits to OK", 2, item(x.m1) + item(x.m2)))) + waiting(8, wait, 2) + closed(6, shut + miles));
+    return page("invoices", `<div class="desk"><div class="list">${list}</div><div class="pane deskonly">${open ? preview() : `<p class="blank">Choose an email to read it here.</p>`}</div></div>`); },
+  "invoices-wade"() { as("Wade"); return S.invoices(); },
+  "invoices-namesoff"() { names = false; return S.invoices(); },
+  preview() { as(who ?? "Julie"); return matchMedia("(min-width:1000px)").matches ? S.invoices(1) : page("invoices", preview()); },
+  "preview-confirm"() { setTimeout(() => sheet("send")); return S.preview(); },
+  "match-low"() { as("Wade"); setTimeout(() => sheet("match2")); return S.invoices(); },
+
+  due() { const wade = as(who ?? "Wade"), x = W(), acts = (a, how = "") => `<div class="acts ${how}" style="margin-top:0">${a}</div>`;
+    const d = (day, left, t, meta, act, how = "", cls = "late") => `<div class="item"><div class="dated"><div><div class="when">${day}</div><div class="t-small ${cls}">${left}</div></div><div><h3 class="t-name">${t}</h3><p class="say" style="margin-top:4px">${meta}</p><div class="acts ${how}">${act}</div></div></div></div>`;
+    const o = (day, left, t, meta, body) => `<li><details><summary><div class="wrow"><span>${t}</span><span class="nowrap">${day}</span><span class="t-small">${meta}</span><span class="t-small nowrap">${left}</span></div></summary><div class="more">${body}</div></details></li>`;
+    const f = (t, meta, body) => o("Feb 1", "34 days", t, meta, body);
+    const chk = acts(ask("done", "Mark done", "line") + ask("notneeded", "Not needed", "line"), "far"), kit = acts(go("kits", "Open the filing kit")), run = acts(go("payroll", "Open the payroll run"));
+    const others = d("Dec 22", "7 days late", x.pay.name, "$865.50. The bank does not show it yet.", x.pay.acts)
+      + d("Dec 26", "3 days late", x.wc.name, "For 2026. Insurer portal, state.", x.wc.acts, "far") + d("Jan 4", "6 days", x.lic.name, "For 2027. City portal, local.", x.lic.acts, "far", "quiet");
+    const wait = g("For something else first", 1, o("Jan 15", "17 days", "Federal tax deposit Q4", "Blocked: Q4 payroll not run yet", run))
+      + g("Week of Feb 1", 7, f("Form 941 Q4", "TaxBandits, federal", kit) + f("DE 9 Q4", "EDD e-Services, state", kit) + f("DE 9C Q4", "EDD e-Services, state", kit) + f("EDD deposit Q4", "EDD e-Services, state", run)
+        + f("Form 940 (FUTA)", "TaxBandits, federal", kit + chk) + f("W-2 and W-3", "SSA Business Services, federal", kit + chk) + f("1099-NEC filing", "To verify: threshold for tax year 2026", chk))
+      + g("No date yet", 1, o("No date", "", "Sales tax permit review", "To verify: whether the permit applies", `<p class="t-small quiet">State.</p>`));
+    const shut = fold("Done", 2, w("DE 9 and DE 9C Q3", "Done", "Finished earlier") + w("Form 941 Q3", "Done", "Finished earlier")) + fold("Exempt", 1, w("Form 944 annual payroll return", "Exempt", "Files 941 quarterly instead"));
+    const h = head("Due", "Tax, payroll and licenses, the next 90 days. The app files and pays nothing.");
+    return page("due", wade ? split(h + idx(4, 9, 3) + needs(4, item(x.run, 1) + others), waiting(9, wait) + closed(3, shut))
+      : theirsOnly(h, d("Dec 22", "7 days late", x.run.name, x.run.say, x.run.acts) + others + `<div class="folds">${more("Waiting", 9, wait)}${more("Closed", 3, shut)}</div>`)); },
+  "due-julie"() { as("Julie"); return S.due(); },
+
+  books() { const wade = as(who ?? "Wade"), r = (date, d, acct, cat, amt, cls = "") => `<button class="tx" data-sheet="booking"><span class="deskonly t-small">${date}</span><span class="desc">${d}</span><span class="deskonly t-small">${acct}</span><span class="deskonly t-small ${cls}">${cat}</span><span class="r nowrap">${amt}</span><span class="menuonly t-small ${cls}">${cat}</span><span class="menuonly t-small r">${acct}</span></button>`;
+    const day = (t) => `<h3 class="t-group menuonly">${t}</h3>`, work = gr("Bank lines to book", 3, toBook()) + outside(blocker()), wait = `<ul class="wait">${applying()}</ul>`;
+    return page("books", (wade ? split(head("Books") + idx(4, 1, 128) + needs(4, work), waiting(1, wait + `<p class="t-small quiet" style="margin-top:16px">Changes are applied to the books once an hour.</p>`), "only")
+      : theirsOnly(head("Books"), work + `<div class="folds">${more("Waiting", 1, wait)}</div>`))
+      + `<section class="find" id="closed"><h2 class="t-section">Every line <span class="quiet" style="font-size:22px">132</span></h2><div class="filters"><input class="search" type="search" placeholder="Search description, category, amount" aria-label="Search transactions">
+        <div class="picks"><select aria-label="Account"><option>All accounts</option></select><select aria-label="Month"><option>All months</option></select><select aria-label="Category"><option>All categories</option></select><label><input type="checkbox"> Needs booking</label></div></div></section>
+        <section class="txs">${day("Sunday, December 27")}${r("12/27", "MYSTERY CHARGE 0117", "Checking", "Needs booking", "-$12.50", "todo")}
+        ${day("Saturday, December 26")}${r("12/26", "SOFTWARE SUBSCRIPTION", "Card", "Software", "-$19.99")}${r("12/26", "PAPER &amp; INK CO", "Checking", "Pending: Supplies", "-$45.20")}
+        ${day("Thursday, December 24")}${r("12/24", "MOBILE DEPOSIT", "Checking", "Therapy income, invoice 9099", "$450.00")}
+        ${day("Wednesday, December 23")}${r("12/23", "HARBOR PARKING 22", "Card", "Needs booking", "-$18.00", "todo")}${r("12/23", "UTILITY CO", "Checking", "Utilities", "-$80.00")}
+        ${day("Monday, November 30")}${r("11/30", "OFFICE SUPPLY STORE 0001", "Card", "Supplies, closed month", "-$30.00")}${r("11/30", "TRANSFER FROM SAVINGS", "Checking", "Ignored: moved between own accounts", "$25.00")}</section>`); },
+  "books-julie"() { as("Julie"); return S.books(); },
+  booking() { setTimeout(() => sheet("booking")); return S.books(); },
+
+  reports() { as(who ?? "Wade"); const row = (a, b) => `<button class="ledgerline"><span>${a}</span><span class="nowrap">${b}</span></button>`;
+    return page("reports", `<div class="head"><h1 class="t-page">Reports</h1>${pick("Report", "Income statement", ["Income statement", "Balance sheet", "Trends", "Year over year"], "wrap")}</div>
+      <div class="report"><div class="controls"><div class="picks"><select aria-label="Year"><option>2026</option></select><select aria-label="Single month"><option>Pick a month</option></select></div>${periods("YTD")}${pick("Basis", "Cash", ["Cash", "Accrual"])}</div>
+      <div class="statement"><h2 class="t-section">Year to date</h2>
+      <div class="ledger"><h3 class="t-group">Income</h3>${row("Therapy income", "$41,250.00")}${L("Total income", "$41,250.00", "sum")}</div>
+      <div class="ledger"><h3 class="t-group">Expense</h3>${row("Supplies", "$1,860.12")}${row("Software", "$2,304.00")}${row("Insurance", "$1,140.00")}${row("Utilities", "$960.00")}${row("Wages and payroll taxes", "$5,550.00")}${L("Total expense", "$11,814.12", "sum")}</div>
+      <div class="ledger" style="margin-top:48px">${L("Net income, cash", "$29,435.88", "grand")}${L("Owner pay added back, net wages + 401k", "$4,650.00")}${L("Net income before owner pay", "$34,085.88", "grand")}</div><p class="t-small quiet" style="margin-top:12px">Tap an account to see its transactions.</p></div>
+      <div class="health"><h3 class="t-group">Books health</h3><p class="quiet" style="margin-top:4px">Closed through November.</p><p class="late">December bank rec is off by $12.00.</p></div></div>`); },
+
+  payroll() { const wade = as(who ?? "Wade"), copy = (a, amt, sub) => leg(a, amt, sub, "Copy", `Copy ${a} amount`);
+    const run = { name: "Not approved", say: `<span class="late">Was to run by Tue, Dec 22, 7 days late.</span> Gross $1,000.00, cash paycheck $865.50, EFTPS $193.00, EDD $23.00.`, solid: ask("payroll", "Approve run", "solid"), acts: ask("payroll", "Approve run") };
+    const pay = { ...W().pay, acts: `<button class="outline">Copy the amount</button>` };
+    const checks = g("Checks", "none blocking", w("Signed DE 4 on file", "To check", "Can't check offline: confirm the signed DE 4 is on file") + w("10 other checks", "OK"));
+    const wait = g("For the bank", "1 of 4 cleared", copy("EFTPS, Form 941 deposit", "$193.00", "Clear by Fri, Jan 15") + copy("CA EDD deposit", "$23.00", "Clear by Mon, Feb 1"));
+    const shut = fold("Payments cleared", 1, w("Ascensus 401k deferral + match", "$30.00", "Cleared 12/28", "Matched"));
+    const h = head("Payroll run 2026Q4", "You make the payments and filings yourself. The app shows the figures to copy and records your approval.");
+    return page("payroll", wade ? split(h + idx(2, 2, 1) + needs(2, item(run, 1) + item(pay) + checks), waiting(2, wait) + closed(1, shut))
+      : theirsOnly(h, item(run) + item(pay) + checks + `<div class="folds">${more("Waiting", 2, wait)}${more("Closed", 1, shut)}</div>`)); },
+
+  menu() { as(who ?? "Wade"); return page("menu", `<div class="menu">${GROUPS.map((x) => `<ul>${x.map(([h, t]) => `<li><button data-go="${h === "home" ? home : h}"><span>${t}</span>${CT[h] ? `<span${OVERDUE[h] ? ` class="late"` : ""}>${CT[h]} for you</span>` : ""}</button></li>`).join("")}</ul>`).join("")}
+      <div class="set"><div class="flip"><span>${names ? "Showing client names" : "Showing codes only"}</span>${flip()}</div><button class="line">Refresh</button><button class="line">Feedback</button><button class="line">Sign out</button><p class="quiet">Signed in as ${who}</p></div></div>`); },
+  who() { return `<main class="who"><div class="mark">NCPT Books</div><div><h1 class="t-section">Who is this?</h1><div class="names">${go("home-julie", "Julie", "")}${go("home-wade", "Wade", "")}</div></div><p class="quiet" style="max-width:32em">You share one Google sign-in. Your name is saved on this device and stamped on every change.</p></main>`; },
+};
+for (const [h, t] of [["mileage", "Mileage"], ["kits", "Filing kits"], ["clients", "Clients"]]) S[h] = () => (as(who ?? "Wade"), page(h, head(t, "Not drawn in this mock-up. Its layout is in DESIGN.md.")));
+
+/* Wade can still open and send one of Julie's emails: it is labelled as hers and has no primary button. */
+function preview() { const hers = who === "Wade", html = `<article class="preview">${go("invoices", "All invoices", "back")}${hers ? `<p class="quiet">For Julie</p>` : ""}<h1 class="t-lead">${nm("A")}</h1><div class="amt">$300.00</div>
+  <p class="say">Invoice 9101, due 1/27. Mon 12/28, 1.5 h at $200.00.<br>Note complete. The address is on the calendar.</p><a class="line" href="#preview">Open note</a>
+  <div class="letter"><dl><dt>To</dt><dd>marguerite@example.com</dd><dt>Subject</dt><dd>Invoice 9101 from Newport Coast PT</dd><dt>Attached</dt><dd><a href="#preview">NCPT Invoice 9101.pdf</a></dd></dl><div class="body">Hello Marguerite,
+
+Your invoice for Monday's visit is attached. The total is $300.00, due January 27.
+
+Thank you,
+Julie</div></div>
+  <div style="margin-top:32px">${ask("send", "Approve and send", "solid")}</div>
+  <div class="apart"><p class="t-small quiet">Paying in person instead?</p>${ask("closeout", "No email: close out with the deposit", "line")}</div></article>`;
+  return hers ? unbox(html) : html; }
+
+/* ---- Sheets: one question, one button, a way back ---- */
+const q = (t) => `<p class="quiet">${t}</p>`, note = `<label class="field">Note, optional. No patient names<input></label>`;
+const SH = {
+  send: () => [nm("A"), `<p>Send invoice 9101 to <b class="strong">marguerite@example.com</b>?</p><div class="ledger">${L("Mon 12/28", "1.5 h at $200.00")}${L("Total, due 1/27", "$300.00", "sum")}</div>` + q("This emails it from the NCPT account and cannot be undone."), "Send now"],
+  "create-C": () => [nm("C"), `<p>Bill Tue 12/29, 8:00-9:00, 1 h, $200?</p>` + q("Billing: at the visit. This drafts the invoice. Nothing is emailed: give it to them, then tap Handed it over."), "Create invoice"],
+  "create-K": () => [nm("K"), `<p>Bill Mon 12/28, 9:00-10:30, 1.5 h, $300?</p><p class="late">There is no visit note for this visit yet. Bill only if the visit happened as booked.</p>` + q("Billing: per visit. This drafts the invoice and its email. Nothing is sent until you approve it."), "Create invoice"],
+  handed: () => [nm("F"), `<p>Handed invoice 9103 ($200.00) over at the visit?</p>` + q("It is marked issued and counts as owed. Nothing is emailed."), "Handed it over"],
+  other: () => [nm("F"), `<p>Sent invoice 9103 ($200.00) another way?</p>` + q("For an invoice delivered some other way than Approve and send. It is marked sent and counts as owed. Nothing is emailed."), "Sent it another way"],
+  void: () => [nm("F"), `<p>Void invoice 9103 ($200.00)?</p>` + q("Only for an invoice that was never delivered. It stays on file as void and never counts as income. The app cannot undo this."), "Void this invoice", "danger"],
+  closeout: () => [nm("A"), `<p>Close out invoice 9101 for $300.00 without emailing?</p>` + q("It counts as issued and waits for the deposit to match. The email draft is discarded."), "Close out"],
+  match1: () => [nm("C"), `<p>Mark invoice 9104 paid by this $1,350.00 deposit?</p>`, "Approve"],
+  nomatch1: () => [nm("C"), `<p>Not a match for the $1,350.00 deposit?</p>` + q("It will propose the next best one."), "Not this one"],
+  match2: () => [nm("D"), `<p>Mark invoice 9105 ($200.00) paid by this $200.50 deposit?</p><p class="late">Low confidence. The payer is new and the deposit is $0.50 over.</p><p>It could also be <b class="strong">${nm("E")}</b>, invoice 9106.</p>`, "Approve"],
+  nomatch2: () => [nm("D"), `<p>Not a match for the $200.50 deposit?</p>` + q("It will propose the next best one."), "Not this one"],
+  done: () => ["Workers comp audit form", `<p>Mark it done, for 2026?</p>` + q("This takes it off the list. The app files and pays nothing.") + note, "Mark done", "record"],
+  notneeded: () => ["Workers comp audit form", `<p>Mark it not needed, for 2026?</p>` + q("This takes it off the list. The app files and pays nothing.") + note, "Not needed", "record"],
+  payroll: () => ["Approve the 2026Q4 run?", q("You are approving these exact amounts. If any figure changes later, you approve again.") + `<div class="ledger">${L("Gross wages", "$1,000.00")}${L("Federal income tax withheld", "$40.00")}${L("CA PIT withheld", "$10.00")}${L("CA SDI withheld", "$13.00")}${L("401k employer match", "$30.00")}${L("Cash paycheck", "$860.50")}${L("Correction added", "$5.00")}${L("EFTPS deposit", "$193.00")}${L("EDD deposit", "$23.00")}</div><p>Payments, filings and portal sign-ins stay manual. This only records your approval.</p>`, "Approve run"],
+  booking: () => ["MYSTERY CHARGE 0117", `<p class="t-name">-$12.50</p><p class="quiet" style="margin-top:4px">12/27, Checking. Not booked.</p><label class="field">Book to<select><option>Supplies</option><option>+ New expense category</option><option>Ignore this line</option></select></label><label class="field">Note, optional<input></label><p class="t-small quiet">Applies at the next hourly update.</p>`, "Save", "", "Cancel"],
+};
+const root = document.getElementById("root"), over = document.getElementById("over");
+function sheet(k) { const [t, b, cta, cls = "", back = "Back"] = SH[k]();
+  over.innerHTML = `<div class="scrim" data-close><div class="sheet" role="dialog" aria-modal="true" aria-label="${t}"><h2 class="t-section">${t}</h2>${b}<button class="solid ${cls}" data-close>${cta}</button><button class="line sheetback" data-close>${back}</button></div></div>`; }
+const at = () => location.hash.slice(1) || "home-julie";
+function render() { over.innerHTML = ""; names = true; root.innerHTML = (S[at()] || S["home-julie"])(); scrollTo(0, 0); }
+document.addEventListener("click", (e) => { const b = e.target.closest("button, .scrim"); if (!b) return; const d = b.dataset;
+  if (d.close !== undefined) { if (e.target.closest("button") || !e.target.closest(".sheet")) over.innerHTML = ""; }
+  else if (d.sheet) sheet(d.sheet); else if (d.go) location.hash = d.go; else if (d.jump) document.getElementById(d.jump)?.scrollIntoView();
+  else if (d.names !== undefined) { names = !names; root.innerHTML = S[at().replace("-namesoff", "")](); } });
+addEventListener("hashchange", render); render();
+</script>
+</body>
+</html>
