@@ -1,6 +1,6 @@
 // Sheets REST reader plus the app's write paths (appended rows on input tabs only).
 // Per-session in-memory cache only: nothing is written to localStorage or IndexedDB.
-// `Customer Codes` is read separately, only when names are on, into memory only.
+// `Customer Codes` and `Client Roster` A:B are read separately, only when names are on, into memory only.
 // The raw `Invoices`, `Journal`, `Customers`, `Payers` and `Review` tabs are never read.
 // `App Outbox` (invoice emails, with recipients) is read like Customer Codes: names on only, memory only.
 // `App Upcoming` (expected invoices, codes only) is read on its own, names on or off, so a missing tab (before the
@@ -16,7 +16,7 @@ import { NEW_CLIENT_TAB } from "./newClient.ts";
 import { MATCHES_TAB, statementYear, text, type Grid, type MatchChoice } from "./parse.ts";
 import { FILINGS_TAB } from "./filings.ts";
 import { LINKS_TAB } from "./links.ts";
-import { CODES_TAB } from "./names.ts";
+import { CODES_TAB, ROSTER_RANGE } from "./names.ts";
 import { ONBOARDING_TAB } from "./onboarding.ts";
 import { OUTBOX_TAB, SEND_TAB } from "./outbox.ts";
 import { APPROVALS_TAB } from "./payroll.ts";
@@ -156,6 +156,12 @@ export function createReader(
     // Runtime-only name lookup: one tab, header [Customer, Code]. Missing tab = empty (codes shown).
     async readCustomerCodes(): Promise<Grid> {
       const res = await fetchFn(tabUrl(sheetId, CODES_TAB), { headers: auth() });
+      if (res.status === 401) throw new AuthExpiredError("Sign-in expired");
+      return res.ok ? (((await res.json()) as { values?: Grid }).values ?? []) : [];
+    },
+    // Runtime-only name lookup fallback: columns A:B only, header [Code, Customer]. Missing tab = empty.
+    async readClientRoster(): Promise<Grid> {
+      const res = await fetchFn(tabUrl(sheetId, ROSTER_RANGE), { headers: auth() });
       if (res.status === 401) throw new AuthExpiredError("Sign-in expired");
       return res.ok ? (((await res.json()) as { values?: Grid }).values ?? []) : [];
     },

@@ -75,7 +75,7 @@ export function App() {
   useEffect(() => {
     let live = true;
     if (demo || !signedIn || !namesOn) { setNameMap(fake && namesOn ? fake : NO_NAMES); return; }
-    loadNameMap(namesOn, () => reader.readCustomerCodes())
+    loadNameMap(namesOn, () => reader.readCustomerCodes(), () => reader.readClientRoster())
       .then((m) => { if (live) setNameMap(m); })
       .catch(() => { if (live) setNameMap(NO_NAMES); }); // codes shown on any failure
     return () => { live = false; };

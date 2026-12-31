@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { txFixture } from "./fixtures.ts";
 import {
-  displayName, loadNameMap, makeLabeler, namesEnabled, namesForcedOff, parseCustomerCodes, saveNamesPref, savedNamesPref,
+  displayName, loadNameMap, makeLabeler, namesEnabled, namesForcedOff, parseClientRoster, parseCustomerCodes, saveNamesPref, savedNamesPref,
 } from "./names.ts";
 import { filterTransactions, NO_FILTER, parseTransactions } from "./parse.ts";
 import { TABS, createReader } from "./sheets.ts";
@@ -15,6 +15,14 @@ const codesFixture = [
   ["Acme Test Org", "Customer C"],
   ["", "Customer D"],
   ["Poe, Lee", "not a code"],
+];
+
+const rosterFixture = [
+  ["Code", "Customer"],
+  ["Customer A", "Other, Name"], // conflicts with Customer Codes: Customer Codes wins
+  ["Customer E", "Doe, Pat"],    // only on Client Roster
+  ["Customer F", ""],
+  ["bad code", "Skip, Me"],
 ];
 
 class MemStorage {
@@ -59,23 +67,45 @@ describe("names off", () => {
     expect(namesEnabled("", true)).toBe(true);
     expect(namesEnabled("?names=on", false)).toBe(false);
   });
+  it("parses Client Roster A:B (reverse column order)", () => {
+    const m = parseClientRoster(rosterFixture);
+    expect([...m.keys()]).toEqual(["Customer A", "Customer E"]);
+    expect(m.get("Customer E")).toBe("Pat Doe");
+  });
+  it("merges Client Roster fallback with Customer Codes winning on conflict", async () => {
+    const m = await loadNameMap(true, async () => codesFixture, async () => rosterFixture);
+    expect(m.get("Customer A")).toBe("Pat Doe"); // Customer Codes wins
+    expect(m.get("Customer E")).toBe("Pat Doe"); // Client Roster fills gap
+  });
+  it("keeps Customer Codes names if the roster read fails", async () => {
+    const m = await loadNameMap(true, async () => codesFixture, async () => { throw new Error("boom"); });
+    expect(m.get("Customer A")).toBe("Pat Doe");
+    expect(m.get("Customer E")).toBeUndefined();
+  });
   it("?names=off skips the Customer Codes fetch", async () => {
     const f = vi.fn(async () => [["Doe, Pat", "Customer A"]]);
-    const off = await loadNameMap(namesEnabled("?names=off", true), f);
+    const r = vi.fn(async () => rosterFixture);
+    const off = await loadNameMap(namesEnabled("?names=off", true), f, r);
     expect(off.size).toBe(0);
     expect(f).not.toHaveBeenCalled();
-    await loadNameMap(namesEnabled("", true), f);
+    expect(r).not.toHaveBeenCalled();
+    await loadNameMap(namesEnabled("", true), f, r);
     expect(f).toHaveBeenCalledTimes(1);
+    expect(r).toHaveBeenCalledTimes(1);
   });
-  it("reader fetches only the Customer Codes tab, and the main read never includes it", async () => {
+  it("reader fetches only Customer Codes and Client Roster A:B, and the main read never includes them", async () => {
     const f = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ values: codesFixture, valueRanges: TABS.map(() => ({})) }) }));
     const r = createReader(() => "tok", f, "SHEET");
     expect(await r.readCustomerCodes()).toEqual(codesFixture);
     const [url] = f.mock.calls[0] as unknown as [string];
     expect(decodeURIComponent(url)).toContain("/values/Customer Codes?");
+    expect(await r.readClientRoster()).toEqual(codesFixture);
+    const [rosterUrl] = f.mock.calls[1] as unknown as [string];
+    expect(decodeURIComponent(rosterUrl)).toContain("/values/'Client Roster'!A:B?");
     await r.read();
-    const batch = decodeURIComponent((f.mock.calls[1] as unknown as [string])[0]);
+    const batch = decodeURIComponent((f.mock.calls[2] as unknown as [string])[0]);
     expect(batch).not.toContain("Customer Codes");
+    expect(batch).not.toContain("Client Roster");
   });
 });
 

@@ -1,10 +1,11 @@
 // Wave-style customer names, shown only in the browser and only in memory.
-// The code -> display name map is read at runtime from the user's own Google Sheet tab
-// `Customer Codes` (header [Customer, Code]) and is never written to storage, logs or the build.
-// Only the on/off preference (a boolean) is persisted.
+// The code -> display name map is read at runtime from the user's own Google Sheet tabs
+// `Customer Codes` (header [Customer, Code]) and `Client Roster` A:B (header [Code, Customer])
+// and is never written to storage, logs or the build. Only the on/off preference (a boolean) is persisted.
 import type { Grid } from "./parse.ts";
 
 export const CODES_TAB = "Customer Codes";
+export const ROSTER_RANGE = "'Client Roster'!A:B";
 const PREF_KEY = "ncpt.names";
 const CODE_IN_TEXT = /Customer [A-Z0-9]{1,3}\b/g;
 
@@ -27,6 +28,18 @@ export function parseCustomerCodes(grid: Grid): NameMap {
   for (const r of grid) {
     const key = String(r[0] ?? "").trim();
     const code = String(r[1] ?? "").trim();
+    if (!key || !/^Customer [A-Z0-9]{1,3}$/.test(code)) continue;
+    out.set(code, displayName(key));
+  }
+  return out;
+}
+
+/** Rows are [Code, Customer] (reverse of Customer Codes); header, blank and malformed rows are skipped. */
+export function parseClientRoster(grid: Grid): NameMap {
+  const out = new Map<string, string>();
+  for (const r of grid) {
+    const code = String(r[0] ?? "").trim();
+    const key = String(r[1] ?? "").trim();
     if (!key || !/^Customer [A-Z0-9]{1,3}$/.test(code)) continue;
     out.set(code, displayName(key));
   }
@@ -58,10 +71,22 @@ export function namesEnabled(search: string, saved: boolean): boolean {
   return !namesForcedOff(search) && saved;
 }
 
-/** The Customer Codes tab is fetched only when names are on. */
-export async function loadNameMap(enabled: boolean, fetchGrid: () => Promise<Grid>): Promise<NameMap> {
+/** Customer Codes (and optional Client Roster A:B) are fetched only when names are on. Customer Codes wins on conflict; a failed roster read keeps Customer Codes. */
+export async function loadNameMap(
+  enabled: boolean,
+  fetchGrid: () => Promise<Grid>,
+  fetchRoster?: () => Promise<Grid>,
+): Promise<NameMap> {
   if (!enabled) return NO_NAMES;
-  return parseCustomerCodes(await fetchGrid());
+  const out = new Map(parseCustomerCodes(await fetchGrid()));
+  if (fetchRoster) {
+    try {
+      for (const [code, name] of parseClientRoster(await fetchRoster())) {
+        if (!out.has(code)) out.set(code, name);
+      }
+    } catch { /* missing or failed roster read must not lose Customer Codes names */ }
+  }
+  return out;
 }
 
 function safeStorage(): Storage | null {
