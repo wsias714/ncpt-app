@@ -132,7 +132,7 @@ function visitEntries(i: WorkInput, push: Push): void {
       case "WAVE": push({ kind: "visit", row, state: "wave" }, { id, part: "waiting", group: "visit", screens: ON_INVOICES }); break;
       case "DRAFTED":
         // Shown once, as its email or its draft; on its own only while neither has reached the app.
-        if (!row.number || !known.has(row.number)) push({ kind: "visit", row, state: "drafted" }, { id, part: "waiting", group: "goout", screens: ON_INVOICES });
+        if (!row.number || (!known.has(row.number) && row.email !== "N")) push({ kind: "visit", row, state: "drafted" }, { id, part: "waiting", group: "goout", screens: ON_INVOICES });
         break;
       default: push({ kind: "visit", row, state: "billed" }, { id, part: "closed", group: "billed", screens: ON_INVOICES });
     }
@@ -197,6 +197,21 @@ function invoiceEntries(i: WorkInput, push: Push): void {
     else if (asked === "CLOSE_OUT") add("closing", x, "waiting", "goout");
     else if (i.outbox === null) add("locked", x, "needs", "mails");
     else add("nopreview", x, "waiting", "goout");
+  }
+  const inAppInvoices = new Set(i.invoices.map((x) => x.number));
+  const seenNoEmail = new Set<string>();
+  for (const row of i.upcoming ?? []) {
+    if (row.state !== "DRAFTED" || row.email !== "N" || !row.number || inAppInvoices.has(row.number) || seenNoEmail.has(row.number)) continue;
+    seenNoEmail.add(row.number);
+    const invoice: ArItem = {
+      number: row.number, code: row.code, invoiceDate: row.invoiceDate, due: "",
+      amount: row.amount ?? 0, status: "DRAFT", source: "ncpt-books", ageDays: daysBetween(row.invoiceDate, i.today),
+      paidOn: "", deposit: "", emailDraft: false,
+    };
+    const at = { id: "invoice:" + invoice.number, screens: ON_INVOICES };
+    const marked = i.marked.get(invoice.number);
+    if (marked) push({ kind: "draft", invoice, visit: row, marked }, { ...at, part: "waiting", group: "goout" });
+    else push({ kind: "draft", invoice, visit: row }, { ...at, part: "needs", group: "drafts" });
   }
   // Late first (the longest overdue at the top), then by due date; no due date last.
   const owed = i.invoices.filter(isOpen).sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999") || a.number.localeCompare(b.number));

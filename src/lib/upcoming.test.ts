@@ -56,7 +56,7 @@ describe("contract with the App Upcoming tab", () => {
 const row = (p: Partial<UpcomingRow>): UpcomingRow => ({
   key: "V-1", code: "Customer A", billing: "per_visit", start: "2030-03-12T09:00-08:00", end: "2030-03-12T10:30-08:00",
   hours: 1.5, visits: 1, amount: 200, invoiceDate: "2030-03-12", readyAt: "2030-03-12T10:30-08:00", state: "READY", number: "", note: "",
-  fingerprint: "fp", published: "", visitNotes: [], ...p,
+  fingerprint: "fp", published: "", visitNotes: [], pdf: "", email: "", ...p,
 });
 
 describe("parseUpcoming", () => {
@@ -76,6 +76,23 @@ describe("parseUpcoming", () => {
     const rows = parseUpcoming(g);
     expect(rows.map((r) => [r.key, r.state])).toEqual([["k1", "READY"], ["UNLINKED", "UNLINKED"]]);
     expect(rows[0].amount).toBe(1200.5);
+  });
+  it("reads PDF (https only) and Email columns, defaulting to empty when missing", () => {
+    const g = [
+      ["State", "Code", "Key", "PDF", "Email"],
+      ["DRAFTED", "Customer A", "k1", "https://example.com/inv.pdf", "N"],
+      ["DRAFTED", "Customer B", "k2", "http://example.com/insecure.pdf", "Y"],
+      ["DRAFTED", "Customer C", "k3", "javascript:alert(1)", ""],
+    ];
+    const parsed = parseUpcoming(g);
+    expect(parsed.map((r) => [r.pdf, r.email])).toEqual([
+      ["https://example.com/inv.pdf", "N"],
+      ["", "Y"],
+      ["", ""],
+    ]);
+    const old = parseUpcoming([["State", "Code", "Key"], ["DRAFTED", "Customer A", "k1"]]);
+    expect(old[0].pdf).toBe("");
+    expect(old[0].email).toBe("");
   });
   it("a READY row without a fingerprint cannot be created", () => {
     expect(canCreate(row({ fingerprint: "" }))).toBe(false);

@@ -7,7 +7,7 @@ import { text, toNumber, type Grid } from "./parse.ts";
 
 export const UPCOMING_TAB = "App Upcoming";
 export const UPCOMING_HEAD = ["Key", "Code", "Billing", "Start", "End", "Hours", "Visits", "Amount", "Invoice date", "Ready at",
-  "State", "Number", "Note", "Fingerprint", "Published", "Visit notes"] as const;
+  "State", "Number", "Note", "Fingerprint", "Published", "Visit notes", "PDF", "Email"] as const;
 
 export const UP_STATES = ["UPCOMING", "READY", "WAVE", "DRAFTED", "SENT", "ISSUED", "PAID", "UNLINKED"] as const;
 export type UpState = (typeof UP_STATES)[number];
@@ -78,6 +78,7 @@ export interface UpcomingRow {
   start: string; end: string; // Pacific, with offset
   hours: number | null; visits: number | null; amount: number | null;
   invoiceDate: string; readyAt: string; state: UpState; number: string; note: string; fingerprint: string; published: string;
+  pdf?: string; email?: string;
 }
 
 const CODE_RE = /^Customer [A-Z0-9]{1,3}$/;
@@ -94,6 +95,7 @@ export function parseUpcoming(grid: Grid): UpcomingRow[] {
     if (!UP_STATES.includes(state)) continue;
     const code = at(r, "Code");
     if (state !== "UNLINKED" && !CODE_RE.test(code)) continue;
+    const rawPdf = at(r, "PDF");
     out.push({
       // an unlinked row's code is the script's suggestion, or nothing
       key: at(r, "Key"), code: state !== "UNLINKED" || CODE_RE.test(code) ? code : "", billing: at(r, "Billing").toLowerCase(),
@@ -101,6 +103,7 @@ export function parseUpcoming(grid: Grid): UpcomingRow[] {
       hours: toNumber(at(r, "Hours")), visits: toNumber(at(r, "Visits")), amount: toNumber(at(r, "Amount")),
       invoiceDate: at(r, "Invoice date").slice(0, 10), readyAt: at(r, "Ready at"), state, number: at(r, "Number"),
       note: at(r, "Note"), fingerprint: at(r, "Fingerprint"), published: at(r, "Published"), visitNotes: parseNotes(at(r, "Visit notes")),
+      pdf: /^https:\/\//.test(rawPdf) ? rawPdf : "", email: at(r, "Email").toUpperCase(),
     });
   }
   return out;

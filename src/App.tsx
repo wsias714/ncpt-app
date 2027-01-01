@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ActionsContext, type Actions, type Ask } from "./components/actions.ts";
 import { MenuScreen, Shell, type Screen, type ShellProps } from "./components/Shell.tsx";
@@ -164,6 +164,30 @@ export function App() {
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally { setBusy(false); }
   }, [demo, loadOutbox, loadUpcoming, loadMatches, loadOnboarding, loadMileage]);
+
+  // Reload when the page becomes visible again after more than 30 s (nothing in demo mode).
+  const hiddenAtRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (demo || !signedIn) return;
+    const onVisibility = () => {
+      if (document.hidden) { hiddenAtRef.current = Date.now(); return; }
+      const hiddenAt = hiddenAtRef.current;
+      hiddenAtRef.current = null;
+      if (hiddenAt !== null && Date.now() - hiddenAt > 30_000) void load(true);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [demo, signedIn, load]);
+
+  // While a DRAFT_VISIT request is still pending, reload every 30 s for at most 5 minutes.
+  useEffect(() => {
+    if (demo || !signedIn || requestedVisits.size === 0 || !upcoming) return;
+    // Timed from the tap, not from this effect: each reload runs the effect again.
+    const pending = () => upcoming.some((r) => r.state === "READY" && requestedVisits.has(r.key) && Date.now() - (askedAt.get(r.key) ?? 0) < 5 * 60_000);
+    if (!pending()) return;
+    const timer = window.setInterval(() => { if (pending()) void load(true); else window.clearInterval(timer); }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [demo, signedIn, requestedVisits, askedAt, upcoming, load]);
 
   const doSignIn = async () => {
     setError("");

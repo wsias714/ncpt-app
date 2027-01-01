@@ -69,12 +69,13 @@ export function demoUpcoming(today: string): Grid {
   const one = (code: string, s: string) =>
     JSON.stringify([visit(code, s.slice(0, 10), code === "Customer A" ? "" : "BP,HR,Subjective,Assessment", code === "Customer E" ? 0 : 1)]);
   const row = (key: string, code: string, billing: string, s: string, e: string, hours: string, visits: string, amount: string,
-    state: string, number = "", note = "", fp = "fp-" + key, notes = one(code, s)) =>
-    [key, code, billing, s, e, hours, visits, amount, s.slice(0, 10), e, state, number, note, fp, pub, notes];
+    state: string, number = "", note = "", fp = "fp-" + key, notes = one(code, s), pdf = "", email = "") =>
+    [key, code, billing, s, e, hours, visits, amount, s.slice(0, 10), e, state, number, note, fp, pub, notes, pdf, email];
   return [
     [...UPCOMING_HEAD],
     row("V-demo-1", "Customer A", "per_visit", t(-1, "09:00"), t(-1, "10:30"), "1.5", "1", "300.00", "READY", "", "No visit note yet"),
     row("V-demo-2", "Customer F", "per_visit", t(-1, "15:00"), t(-1, "16:00"), "1", "1", "200.00", "DRAFTED", "9103"),
+    row("V-demo-noemail", "Customer F", "none", t(-1, "13:00"), t(-1, "14:00"), "1", "1", "200.00", "DRAFTED", "9199", "", "fp-noemail", one("Customer F", t(-1, "13:00")), "https://example.com/invoice-9199.pdf", "N"),
     row("V-demo-3", "Customer C", "at_visit", t(0, "08:00"), t(0, "09:00"), "1", "1", "200.00", "READY", "", "Hand it over at the visit, then Mark issued"),
     row("V-demo-4", "Customer D", "per_visit", t(0, "18:00"), t(0, "19:00"), "1", "1", "200.00", "UPCOMING"),
     row("V-demo-5", "Customer E", "per_visit", t(1, "11:30"), t(1, "13:00"), "1.5", "1", "300.00", "UPCOMING", "", "Customer inactive: turn it on in Customers before billing"),

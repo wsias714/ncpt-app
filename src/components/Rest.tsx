@@ -34,7 +34,8 @@ function SendingRow({ e }: { e: EntryOf<"mail"> }) {
   const [err, setErr] = useState("");
   const cancel = async () => { setBusy(true); setErr(""); try { await a.cancelSend(e.item!); } catch (x) { setErr(x instanceof Error ? x.message : "Could not save"); setBusy(false); } };
   if (e.state !== "sending" || !e.item) {
-    return <Row name={label(e.code)} right={money(e.amount)} more={`Invoice ${e.number}, ${REQUEST_WORDS[e.state as keyof typeof REQUEST_WORDS]}`} />;
+    const pdf = e.state === "nopreview" ? e.visit?.pdf : "";
+    return <Row name={label(e.code)} right={money(e.amount)} more={<>{`Invoice ${e.number}, ${REQUEST_WORDS[e.state as keyof typeof REQUEST_WORDS]}`}{pdf && <>{" "}<Out href={pdf}>Open the invoice</Out></>}</>} />;
   }
   return (
     <li><div className="wrow leg">
@@ -75,7 +76,9 @@ function WaitRow({ e }: { e: Entry }) {
       if (e.state === "wave") return <Row name={name} right={amt} detail={`${comingWhen(r, a.today)}, bill in Wave`} end={r.start.slice(0, 10) > a.today ? "Not started" : ""} more={note.replace(/^Before the start date: bill in Wave\.$/i, "")} />;
       if (e.state === "requested") return <Row name={name} right={amt} more={`Requested. The draft appears ${handOver(r) ? "within about 15 minutes" : "in about a minute"}; tap Refresh`} />;
       if (e.state === "nokey") return <Row name={name} right={amt} detail={comingWhen(r, a.today)} end="Tap Refresh" more="This visit cannot be invoiced yet. Tap Refresh." />;
-      return <Row name={name} right={amt} more={`${r.number ? `Invoice ${r.number}` : "Invoice"} drafted; tap Refresh`} />;
+      const inv = r.number ? `Invoice ${r.number}` : "Invoice";
+      const tail = !a.namesOn && r.email === "Y" ? "Turn names on to read and send the email" : "tap Refresh";
+      return <Row name={name} right={amt} more={<>{`${inv} drafted; ${tail}`}{r.pdf && <>{" "}<Out href={r.pdf}>Open the invoice</Out></>}</>} />;
     }
     case "mail": return <SendingRow e={e} />;
     case "unlinked": return <Row name={`${dayShort(e.row.start)}, ${timeRange(e.row.start, e.row.end)}`} more="Saved. It shows as a visit, or goes away, in about a minute; tap Refresh" />;
@@ -98,7 +101,7 @@ function WaitRow({ e }: { e: Entry }) {
         </li>
       );
     }
-    case "draft": return <Row name={label(e.invoice.code)} right={money(e.invoice.amount)} detail={`Invoice ${e.invoice.number}`} more={e.marked && MARKED[e.marked]} />;
+    case "draft": return <Row name={label(e.invoice.code)} right={money(e.invoice.amount)} detail={`Invoice ${e.invoice.number}`} more={<>{e.marked && MARKED[e.marked]}{e.visit?.pdf && <>{e.marked ? " " : ""}<Out href={e.visit.pdf}>Open the invoice</Out></>}</>} />;
     case "owed": return <Row name={label(e.invoice.code)} right={money(e.invoice.amount)} detail={owedDetail(e.invoice)} end={owedWords(e.invoice, a.today)} late={e.late} />;
     case "match": return <Row name={matchTitle(e.match)} right={e.match.code && label(e.match.code)} more={matchCardState(e.answer).message.replace(" (Refresh)", "; tap Refresh")} />;
     case "bank": return <Row name={label(e.tx.description) || "(no description)"} right={money(e.tx.amount)} detail={`Will be booked to ${bookingTarget(a.latest.get(e.tx.entry)?.account ?? "", a.accountNames)}`.replace("booked to ignore", "ignored")} end="Within the hour" />;

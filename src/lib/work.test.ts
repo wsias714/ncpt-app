@@ -284,3 +284,25 @@ describe("a list that could not load is said, never shown as empty", () => {
     expect(fenceLines(view(w, "Wade", "today")).map((l) => [l.key, l.failure])).toEqual([["deposits", "Deposits could not load. Tap Refresh."], ["outside", "Clients to set up could not load. Tap Refresh."]]);
   });
 });
+
+describe("no-email drafted upcoming row", () => {
+  const row: UpcomingRow = {
+    key: "V-noemail", code: "Customer F", billing: "none", start: "2030-03-14T13:00-08:00", end: "2030-03-14T14:00-08:00",
+    hours: 1, visits: 1, amount: 200, invoiceDate: "2030-03-14", readyAt: "2030-03-14T14:00-08:00", state: "DRAFTED",
+    number: "3551", note: "", fingerprint: "fp-3551", published: "", visitNotes: [],
+    pdf: "https://example.com/3551.pdf", email: "N",
+  };
+  it("creates a draft entry in needs/drafts without a duplicate waiting row", () => {
+    const w = build({ upcoming: [row] });
+    expect(w.entries.filter((e) => e.id === "visit:V-noemail")).toHaveLength(0);
+    const drafts = w.entries.filter((e) => e.kind === "draft" && e.invoice.number === "3551");
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]).toMatchObject({ part: "needs", group: "drafts" });
+    if (drafts[0].kind === "draft") expect(drafts[0].visit?.pdf).toBe("https://example.com/3551.pdf");
+  });
+  it("respects the marked map", () => {
+    const w = build({ upcoming: [row], marked: new Map([["3551", "MARK_ISSUED"]]) });
+    const d = w.entries.find((e) => e.kind === "draft" && e.invoice.number === "3551");
+    expect(d).toMatchObject({ part: "waiting", group: "goout", marked: "MARK_ISSUED" });
+  });
+});
