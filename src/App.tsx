@@ -10,8 +10,9 @@ import { clientIdConfigured, getToken, signIn, signOut } from "./lib/auth.ts";
 import type { Deadline } from "./lib/deadlines.ts";
 import { checkOffRow, type CheckOff } from "./lib/filings.ts";
 import {
-  demoActive, demoLinksFor, demoFails, demoFakeNames, demoMatchesFor, demoMileage, demoOnboardingFor, demoOutboxFor, demoOutboxOn, demoRequestFailed, demoSave, demoTabsFor, demoUpcomingFor, demoWeekFor, demoWho,
+  demoActive, demoInvoiceDetail, demoLinksFor, demoFails, demoFakeNames, demoMatchesFor, demoMileage, demoOnboardingFor, demoOutboxFor, demoOutboxOn, demoRequestFailed, demoSave, demoTabsFor, demoUpcomingFor, demoWeekFor, demoWho,
 } from "./lib/demo.ts";
+import { parseInvoiceDetail, type InvoiceDetail } from "./lib/invoiceDetail.ts";
 import { buildModel } from "./lib/model.ts";
 import { homeFirstRow, parseMileage, type MileageData } from "./lib/mileage.ts";
 import { NO_LINKS, parseLinks, type LinksData } from "./lib/links.ts";
@@ -58,6 +59,7 @@ export function App() {
   const [filter, setFilter] = useState<TxFilter>(NO_FILTER);
   const [ask, setAsk] = useState<Ask | null>(null); // the open question, one at a time
   const [mail, setMail] = useState<string | null>(null); // the invoice whose email is being read
+  const [draft, setDraft] = useState<string | null>(null); // the no-email draft invoice being reviewed
   const [land, setLand] = useState(""); // where on the next screen to land (a kind of work), "" for the top
   const [todayVisit, setTodayVisit] = useState(0); // each press of Today starts that screen fresh, on its Today view
   const [said, setSaid] = useState("");
@@ -87,6 +89,13 @@ export function App() {
   const asked = (key: string) => setAskedAt((a) => new Map(a).set(key, Date.now()));
   // Expected invoices (App Upcoming, codes only): read with names on or off, on its own so a missing tab is just empty.
   const [upcoming, setUpcoming] = useState<UpcomingRow[] | null>(!demo ? [] : demoFails(SEARCH, "visits") ? null : parseUpcoming(demoUpcomingFor(SEARCH, pacificToday())));
+  const [invoiceDetail, setInvoiceDetail] = useState<ReadonlyMap<string, InvoiceDetail>>(() => (demo ? parseInvoiceDetail(demoInvoiceDetail()) : new Map()));
+  const loadInvoiceDetail = useCallback(async () => {
+    if (demo || !signedIn) return;
+    try { setInvoiceDetail(parseInvoiceDetail(await reader.readInvoiceDetail())); }
+    catch { setInvoiceDetail(new Map()); }
+  }, [demo, signedIn]);
+  useEffect(() => { void loadInvoiceDetail(); }, [loadInvoiceDetail]);
   const [requestedVisits, setRequestedVisits] = useState<ReadonlySet<string>>(() => new Set(demoRequestFailed(SEARCH) ? ["V-demo-1"] : [])); // App Upcoming keys, this session
   const [marked, setMarked] = useState<ReadonlyMap<string, MarkAction>>(new Map()); // invoice number -> action, this session
   // Lists read on their own that did not load. A failed read keeps what was there and says so; a missing tab is just empty.
@@ -158,12 +167,12 @@ export function App() {
     setBusy(true); setError("");
     try {
       setTabs(await reader.read(force));
-      if (force) await Promise.all([loadOutbox(), loadUpcoming(), loadMatches(), loadOnboarding(), loadMileage()]);
+      if (force) await Promise.all([loadOutbox(), loadUpcoming(), loadInvoiceDetail(), loadMatches(), loadOnboarding(), loadMileage()]);
     } catch (e) {
       if (e instanceof AuthExpiredError) { setSignedIn(false); setTabs(null); }
       setError(e instanceof Error ? e.message : "Something went wrong");
     } finally { setBusy(false); }
-  }, [demo, loadOutbox, loadUpcoming, loadMatches, loadOnboarding, loadMileage]);
+  }, [demo, loadOutbox, loadUpcoming, loadInvoiceDetail, loadMatches, loadOnboarding, loadMileage]);
 
   // Reload when the page becomes visible again after more than 30 s (nothing in demo mode).
   const hiddenAtRef = useRef<number | null>(null);
@@ -194,7 +203,7 @@ export function App() {
     try { await signIn(); setSignedIn(true); await load(true); }
     catch (e) { setError(e instanceof Error ? e.message : "Sign-in failed"); }
   };
-  const doSignOut = () => { signOut(); reader.clear(); setNameMap(NO_NAMES); setTabs(null); setSignedIn(false); setSent([]); setOutbox(null); setRequested(new Map()); setApprovalSent(null); setFiled(new Set()); setUpcoming([]); setLinks(NO_LINKS); setPlan(null); setAnswered(new Map()); setRequestedVisits(new Set()); setAskedAt(new Map()); setMarked(new Map()); setMatches(null); setOnboarding(null); setMatchAnswers(new Map()); setMileage(null); setAsk(null); setMail(null); setFailed({ matches: false, onboarding: false, mileage: false }); };
+  const doSignOut = () => { signOut(); reader.clear(); setNameMap(NO_NAMES); setTabs(null); setSignedIn(false); setSent([]); setOutbox(null); setRequested(new Map()); setApprovalSent(null); setFiled(new Set()); setUpcoming([]); setInvoiceDetail(new Map()); setLinks(NO_LINKS); setPlan(null); setAnswered(new Map()); setRequestedVisits(new Set()); setAskedAt(new Map()); setMarked(new Map()); setMatches(null); setOnboarding(null); setMatchAnswers(new Map()); setMileage(null); setAsk(null); setMail(null); setDraft(null); setFailed({ matches: false, onboarding: false, mileage: false }); };
 
   // Feedback: started once signed in, so a note saved while signed out is sent now. Demo sends nothing.
   const [feedback, setFeedback] = useState<ReturnType<typeof startFeedback> | null>(null);
@@ -335,7 +344,7 @@ export function App() {
   };
 
   const go = (s: Screen, at = "") => {
-    setMail(null); setKitSel(null); setLand(at);
+    setMail(null); setDraft(null); setKitSel(null); setLand(at);
     if (s === "tx") setFilter(NO_FILTER);
     if (s === "today") setTodayVisit((n) => n + 1);
     if (s === screen && !at) window.scrollTo({ top: 0 });
@@ -350,16 +359,18 @@ export function App() {
     else if (q.k === "match") await answerMatch(q.match, q.choice);
     else await actOnPayroll(q.action, q.run);
     if (q.k === "send" || q.k === "closeout") setMail(null); // never moves on to the next email by itself
+    if (q.k === "mark") setDraft(null);
     setSaid(SAID[q.k]);
   };
 
   const actions: Actions = {
     today, year: today.slice(0, 4), go, ask: (q) => { setSaid(""); setAsk(q); },
-    readMail: (number) => { if (screen !== "ar") go("ar"); setMail(number); if (!matchMedia("(min-width: 1000px)").matches) window.scrollTo({ top: 0, behavior: "instant" }); },
+    readMail: (number) => { if (screen !== "ar") go("ar"); setDraft(null); setMail(number); if (!matchMedia("(min-width: 1000px)").matches) window.scrollTo({ top: 0, behavior: "instant" }); },
+    reviewDraft: (number) => { if (screen !== "ar") go("ar"); setMail(null); setDraft(number); if (!matchMedia("(min-width: 1000px)").matches) window.scrollTo({ top: 0, behavior: "instant" }); },
     openKit: (k) => { go("kits"); setKitSel(deadlineKey(k)); },
     cancelSend: async (i) => { await requestSend("CANCEL", i); setSaid("Send cancelled. The email is back under Needs you."); },
     namesOn, forcedOff, turnNamesOn: () => { if (!namesOn) toggleNames(); },
-    mileage: mileage?.visits, clients: links.clients, latest: model.latest, accountNames: model.accountNames,
+    mileage: mileage?.visits, invoiceDetail, clients: links.clients, latest: model.latest, accountNames: model.accountNames,
   };
   const shell: ShellProps = { screen, who, work, busy, namesOn, forcedOff, go, onRefresh: () => { void load(true); }, onNames: toggleNames, onFeedback: () => feedback?.open(), onSignOut: doSignOut };
 
@@ -369,7 +380,7 @@ export function App() {
       <Shell {...shell}>
         {error && <p className="late banner" role="alert">{error}</p>}
         {screen === "today" && <TodayScreen key={todayVisit} m={{ ...model, deadlines }} who={who} work={work} rows={upcoming} plan={plan} />}
-        {screen === "ar" && <InvoicesScreen who={who} work={work} mail={mail} closeMail={() => { setMail(null); setLand("mails"); }} />}
+        {screen === "ar" && <InvoicesScreen who={who} work={work} mail={mail} closeMail={() => { setMail(null); setLand("mails"); }} draft={draft} closeDraft={() => { setDraft(null); setLand("drafts"); }} />}
         {screen === "deadlines" && <DueScreen rows={deadlines} who={who} work={work} />}
         {screen === "payroll" && <PayrollScreen run={model.payroll} recorded={approvalSent} who={who} work={work} today={today} />}
         {screen === "kits" && (

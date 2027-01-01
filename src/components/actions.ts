@@ -3,6 +3,7 @@
 import { createContext, useContext } from "react";
 import type { Deadline } from "../lib/deadlines.ts";
 import type { CheckOff } from "../lib/filings.ts";
+import type { InvoiceDetail } from "../lib/invoiceDetail.ts";
 import type { Kit } from "../lib/kits.ts";
 import type { AppLink, LinkClient } from "../lib/links.ts";
 import type { MileageVisit } from "../lib/mileage.ts";
@@ -31,10 +32,12 @@ export interface Actions {
   ask: (a: Ask) => void;
   go: (s: Screen, at?: string) => void; // at: the kind of work to land on
   readMail: (number: string) => void;
+  reviewDraft: (number: string) => void;
   openKit: (k: Kit) => void;
   cancelSend: (i: OutboxItem) => Promise<void>;
   namesOn: boolean; forcedOff: boolean; turnNamesOn: () => void;
   mileage: ReadonlyMap<string, MileageVisit> | undefined;
+  invoiceDetail: ReadonlyMap<string, InvoiceDetail>;
   clients: LinkClient[]; // who an unlinked calendar event can be linked to
   latest: Map<string, Decision>; accountNames: Map<string, string>;
 }

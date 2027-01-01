@@ -74,12 +74,6 @@ interface Words {
   apart?: ReactNode; extra?: ReactNode;
 }
 
-/** The invoice PDF in Julie's Drive: the first thing to do with a draft that has no email. */
-function OpenInvoice({ href }: { href: string }) {
-  const hers = useContext(Fenced);
-  return <a className={hers ? "line" : "solid"} href={href} target="_blank" rel="noopener noreferrer">Open the invoice</a>;
-}
-
 function words(e: Entry, a: Actions, label: (s: string) => string, screen: WorkScreen): Words | null {
   switch (e.kind) {
     case "visit": {
@@ -119,18 +113,11 @@ function words(e: Entry, a: Actions, label: (s: string) => string, screen: WorkS
       };
     }
     case "draft": {
-      const i = e.invoice, v = e.visit, notes = v?.visitNotes ?? [], pdf = v?.pdf ?? "";
-      const meta = [
-        i.invoiceDate ? `dated ${md(i.invoiceDate)}` : "",
-        i.due ? `due ${md(i.due)}` : "",
-        v && v.visits !== null ? plural(v.visits, "visit") : "",
-        v && v.hours !== null ? `${v.hours} h` : "",
-      ].filter(Boolean).join(", ");
+      const i = e.invoice;
       return {
         name: label(i.code), amt: money(i.amount),
-        say: <>Invoice {i.number}{meta ? `, ${meta},` : ""} has no email for this client. {pdf ? "Open the invoice and check it, then hand it over or send it, then say which." : "How did it get to them?"} <NoteSay notes={notes} /></>,
-        act: () => <>{pdf && <OpenInvoice href={pdf} />}<Act onClick={() => a.ask({ k: "mark", invoice: i, action: "MARK_ISSUED" })}>Handed it over</Act><Act onClick={() => a.ask({ k: "mark", invoice: i, action: "MARK_SENT" })}>Sent it another way</Act></>,
-        apart: <><span><NoteLinks notes={notes} /></span><Act kind="line" danger onClick={() => a.ask({ k: "mark", invoice: i, action: "VOID" })}>Void this invoice</Act></>,
+        say: <>Invoice {i.number}, not sent yet</>,
+        act: () => <Act kind="solid" onClick={() => a.reviewDraft(i.number)}>Review invoice</Act>,
       };
     }
     case "run": {
@@ -303,7 +290,7 @@ export function NeedsList({ v, lead, screen, current }: { v: View; lead?: Entry;
   const fenced = useContext(Fenced);
   const flat = (g: Group, list: Entry[]) => (screen === "ar" ? !fenced && g === "visitToday" : FLAT.includes(g)) && !list.some((e) => e.kind === "mail" && !e.item);
   const groups = [...new Set([...v.needs.map((e) => e.group), ...v.failures.map((f) => f.group)])];
-  const item = (e: Entry) => <Item key={e.id} e={e} lead={e === lead} screen={screen} current={!!current && e.kind === "mail" && e.number === current} />;
+  const item = (e: Entry) => <Item key={e.id} e={e} lead={e === lead} screen={screen} current={!!current && ((e.kind === "mail" && e.number === current) || (e.kind === "draft" && e.invoice.number === current))} />;
   return <>{groups.map((g, at) => {
     const list = v.needs.filter((e) => e.group === g), fails = v.failures.filter((f) => f.group === g);
     const { shown, more } = capped(list, g, screen, lead);

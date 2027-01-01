@@ -15,6 +15,7 @@ import { MILEAGE_SET_TAB, MILEAGE_TAB } from "./mileage.ts";
 import { NEW_CLIENT_TAB } from "./newClient.ts";
 import { MATCHES_TAB, statementYear, text, type Grid, type MatchChoice } from "./parse.ts";
 import { FILINGS_TAB } from "./filings.ts";
+import { INVOICE_DETAIL_TAB } from "./invoiceDetail.ts";
 import { LINKS_TAB } from "./links.ts";
 import { CODES_TAB, ROSTER_RANGE } from "./names.ts";
 import { ONBOARDING_TAB } from "./onboarding.ts";
@@ -175,6 +176,13 @@ export function createReader(
     // Expected invoices for the next 7 days (codes only). Missing tab = empty; a failed read throws ("could not load").
     async readUpcoming(): Promise<Grid> {
       const res = await fetchFn(tabUrl(sheetId, UPCOMING_TAB), { headers: auth() });
+      if (res.status === 401) throw new AuthExpiredError("Sign-in expired");
+      if (!res.ok && !missingTab(res.status)) throw new Error(`Sheets read failed (${res.status})`);
+      return res.ok ? (((await res.json()) as { values?: Grid }).values ?? []) : [];
+    },
+    // Line items and PDF links for DRAFT invoices (codes only). Missing tab = empty; a failed read throws.
+    async readInvoiceDetail(): Promise<Grid> {
+      const res = await fetchFn(tabUrl(sheetId, INVOICE_DETAIL_TAB), { headers: auth() });
       if (res.status === 401) throw new AuthExpiredError("Sign-in expired");
       if (!res.ok && !missingTab(res.status)) throw new Error(`Sheets read failed (${res.status})`);
       return res.ok ? (((await res.json()) as { values?: Grid }).values ?? []) : [];

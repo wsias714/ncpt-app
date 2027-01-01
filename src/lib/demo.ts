@@ -14,6 +14,7 @@ import {
 import { MATCHES_HEAD, type Grid } from "./parse.ts";
 import type { NameMap } from "./names.ts";
 import type { Tabs } from "./sheets.ts";
+import { INVOICE_DETAIL_HEAD } from "./invoiceDetail.ts";
 import { LINKS_HEAD } from "./links.ts";
 import { addDays, md, UPCOMING_HEAD } from "./upcoming.ts";
 import { WEEK_HEAD } from "./week.ts";
@@ -271,3 +272,12 @@ export function demoOutboxFor(search: string, today: string): Grid {
   })];
 }
 export const demoOutboxOn = (search: string, namesOn: boolean): boolean => namesOn || new URLSearchParams(search).get("outbox") === "on";
+
+/** Made-up App Invoice Detail for invoice 9199 (no-email draft) and 9101 (email invoice). */
+export function demoInvoiceDetail(): Grid {
+  return [
+    [...INVOICE_DETAIL_HEAD],
+    ["9199", JSON.stringify([{ description: "Physical therapy session", quantity: 1, unit_price: 200 }]), "https://example.com/invoice-9199.pdf"],
+    ["9101", JSON.stringify([{ description: "Physical therapy treatment", quantity: 1, unit_price: 200 }]), "https://drive.example.com/9101"],
+  ];
+}

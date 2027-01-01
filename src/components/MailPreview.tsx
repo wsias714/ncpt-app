@@ -7,6 +7,7 @@ import { lineItems } from "../lib/say.ts";
 import { isMonthly, md } from "../lib/upcoming.ts";
 import type { EntryOf } from "../lib/work.ts";
 import { useActions } from "./actions.ts";
+import { InvoicePaper } from "./InvoicePaper.tsx";
 import { useLabel } from "./NamesContext.tsx";
 import { mailProblem, MonthNotes, NoteLinks, NoteSay } from "./Needs.tsx";
 import { Act, Fenced } from "./ui.tsx";
@@ -17,6 +18,7 @@ export const dueDay = (i: OutboxItem): string => (/^\d{4}-/.test(i.due) ? md(i.d
 export function MailPreview({ e, item: i, onBack }: { e: EntryOf<"mail">; item: OutboxItem; onBack: () => void }) {
   const label = useLabel(), a = useActions(), hers = useContext(Fenced);
   const lines = lineItems(i.lines), v = e.visit, problem = mailProblem(i);
+  const detailLines = a.invoiceDetail.get(i.number)?.lines ?? [];
   // Same rule as always: only what `canApprove` allows, and never twice for one request.
   const state = cardState(e.state === "sending" ? "SEND" : e.state === "closing" ? "CLOSE_OUT" : undefined);
   return (
@@ -33,6 +35,17 @@ export function MailPreview({ e, item: i, onBack }: { e: EntryOf<"mail">; item: 
       {e.state === "retry" && <p className="late">Your last request for this invoice did not go through. Check the email below and try again.</p>}
       {e.state === "cancelled" && <p className="quiet">Send cancelled. Nothing was emailed.</p>}
       {v && isMonthly(v) && v.visitNotes.length > 0 ? <MonthNotes notes={v.visitNotes} code={i.code} /> : v && <div className="acts"><NoteLinks notes={v.visitNotes} /></div>}
+      {detailLines.length > 0 && (
+        <InvoicePaper
+          number={i.number}
+          date={i.date}
+          due={i.due}
+          billTo={label(i.code)}
+          total={i.total}
+          lines={detailLines}
+        />
+      )}
+      <h2 className="t-group after">Email</h2>
       <div className="letter">
         <dl>
           <dt>To</dt><dd>{i.to || <span className="late">No recipient on the draft</span>}</dd>
