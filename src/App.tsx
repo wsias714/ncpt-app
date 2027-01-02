@@ -364,6 +364,15 @@ export function App() {
   };
 
   const canEmail = !!upcoming?.some((r) => !!r.email);
+  // Re-read the calendar: [Number, "", REBUILD] also rebuilds that draft; ["", "", REFRESH] only the visits.
+  const refreshCalendar = async (number: string) => {
+    if (!who) return;
+    try { await appendSend(sendRow(number ? "REBUILD" : "REFRESH", number, "", who)); }
+    catch (x) { setSaid(x instanceof Error ? x.message : "Could not save"); return; }
+    setSaid("Reading the calendar again. This screen updates in about two minutes.");
+    for (const ms of [75_000, 130_000]) window.setTimeout(() => { void load(true); }, ms);
+  };
+
   const actions: Actions = {
     today, year: today.slice(0, 4), go, ask: (q) => { setSaid(""); setAsk(q); },
     readMail: (number) => { if (screen !== "ar") go("ar"); setDraft(null); setMail(number); if (!matchMedia("(min-width: 1000px)").matches) window.scrollTo({ top: 0, behavior: "instant" }); },
@@ -371,7 +380,7 @@ export function App() {
     openKit: (k) => { go("kits"); setKitSel(deadlineKey(k)); },
     cancelSend: async (i) => { await requestSend("CANCEL", i); setSaid("Send cancelled. The email is back under Needs you."); },
     namesOn, forcedOff, turnNamesOn: () => { if (!namesOn) toggleNames(); },
-    canEmail,
+    canEmail, refreshCalendar,
     mileage: mileage?.visits, invoiceDetail, clients: links.clients, latest: model.latest, accountNames: model.accountNames,
   };
   const shell: ShellProps = { screen, who, work, busy, namesOn, forcedOff, go, onRefresh: () => { void load(true); }, onNames: toggleNames, onFeedback: () => feedback?.open(), onSignOut: doSignOut };

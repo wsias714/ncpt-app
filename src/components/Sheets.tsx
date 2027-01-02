@@ -27,7 +27,7 @@ const Q = ({ children }: { children: ReactNode }) => <p className="quiet">{child
 const MARK: Record<MarkAction, { cta: string; ask: (n: string, amt: string) => string; help: string; danger?: boolean }> = {
   MARK_ISSUED: { cta: "Handed it over", ask: (n, a) => `Handed invoice ${n} (${a}) over at the visit?`, help: "It is marked issued and counts as owed. Nothing is emailed." },
   MARK_SENT: { cta: "Emailed outside the app", ask: (n, a) => `Emailed invoice ${n} (${a}) outside the app?`, help: "It is marked sent and counts as owed. Nothing is emailed." },
-  EMAIL_DRAFT: { cta: "Email it", ask: (n, a) => `Make an email draft for invoice ${n} (${a})?`, help: "Makes a Gmail draft with the PDF attached. Nothing is sent until you approve it." },
+  EMAIL_DRAFT: { cta: "Draft email", ask: (n, a) => `Make an email draft for invoice ${n} (${a})?`, help: "Makes a Gmail draft with the PDF attached. Nothing is sent until you approve it." },
   VOID: { cta: "Void this invoice", ask: (n, a) => `Void invoice ${n} (${a})?`, help: "Only for an invoice that was never delivered. It stays on file as void and never counts as income. The app cannot undo this.", danger: true },
 };
 // The amounts a person approves, in the order they read them.

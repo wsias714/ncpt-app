@@ -13,7 +13,7 @@ export const SEND_TAB = "App Send";
 // invoice that has a Gmail draft Julie will not send (patient pays in person): the script discards the draft and
 // sets the invoice ISSUED, to be closed by the bank deposit match; same row shape as the marks. DRAFT (draft
 // everything due) is the old generic request: still understood by the script, no longer offered by any screen.
-export type SendAction = "SEND" | "CANCEL" | "DRAFT" | "DRAFT_VISIT" | "MARK_SENT" | "MARK_ISSUED" | "EMAIL_DRAFT" | "VOID" | "CLOSE_OUT" | "LINK" | "SKIP" | "PROSPECT" | "DROP" | "UNLINK";
+export type SendAction = "SEND" | "CANCEL" | "DRAFT" | "DRAFT_VISIT" | "MARK_SENT" | "MARK_ISSUED" | "EMAIL_DRAFT" | "REBUILD" | "REFRESH" | "VOID" | "CLOSE_OUT" | "LINK" | "SKIP" | "PROSPECT" | "DROP" | "UNLINK";
 export type MarkAction = "MARK_SENT" | "MARK_ISSUED" | "EMAIL_DRAFT" | "VOID";
 
 export interface OutboxItem {

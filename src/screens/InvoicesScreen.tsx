@@ -76,6 +76,12 @@ function InvoiceDetailPane({ row, onBack }: { row: InvRow; onBack: () => void })
         lines={lines}
       />
       {detail?.delivery && <p className="say">Delivery: {detail.delivery}</p>}
+      {row.open && isDraft && !row.sending && (
+        <div className="acts">
+          <span className="say">Wrong hours? Fix the calendar event, then</span>
+          <Act kind="line" onClick={() => void a.refreshCalendar(row.number)}>Refresh from calendar</Act>
+        </div>
+      )}
       {row.open && isDraft && ar.emailDraft === true && (
         <div className="acts">
           <span className="say">Email draft is in Julie's Gmail drafts.</span>
@@ -137,9 +143,9 @@ function InvoiceDetailPane({ row, onBack }: { row: InvRow; onBack: () => void })
           )}
           {!item && ar.emailDraft === false && !row.sending && (
             <>
-              <p className="quiet">{a.canEmail ? "Not delivered yet. Email it, or hand it over." : "Emailing from here is not switched on yet."}</p>
+              <p className="quiet">{a.canEmail ? "Not delivered yet. Draft the email, or hand it over." : "Emailing from here is not switched on yet."}</p>
               <div className="acts">
-                {a.canEmail && <Act kind="solid" onClick={() => a.ask({ k: "mark", invoice: ar, action: "EMAIL_DRAFT" })}>Email it</Act>}
+                {a.canEmail && <Act kind="solid" onClick={() => a.ask({ k: "mark", invoice: ar, action: "EMAIL_DRAFT" })}>Draft email</Act>}
                 <Act kind="outline" onClick={() => a.ask({ k: "mark", invoice: ar, action: "MARK_ISSUED" })}>Handed it over</Act>
               </div>
             </>
@@ -370,6 +376,7 @@ export function InvoicesScreen({
           </section>
         ) : tab === "upcoming" ? (
           <section className="zone needs" style={{ paddingTop: "var(--s4)" }}>
+            <div className="acts"><Act kind="line" onClick={() => void a.refreshCalendar("")}>Refresh from calendar</Act></div>
             {upcomingDays.length === 0 ? (
               <p className="quiet">No visits in the next week.</p>
             ) : (
