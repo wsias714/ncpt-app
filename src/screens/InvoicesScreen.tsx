@@ -27,7 +27,8 @@ export function InvoicesScreen({ who, work, mail, closeMail, draft, closeDraft }
   const sharedDrafts = julie ? [] : theirs.needs.filter((e) => e.group === "drafts");
   const theirsRest: View = sharedDrafts.length ? { ...theirs, needs: theirs.needs.filter((e) => e.group !== "drafts") } : theirs;
   const needs = [...sharedDrafts, ...mine.needs];
-  const mineWithDrafts: View = { ...mine, needs: [...needs.filter((e) => e.group === "drafts"), ...needs.filter((e) => e.group !== "drafts")] };
+  // `empty` was worked out without the shared drafts: left true, the screen says "Nothing here is yours" and hides them.
+  const mineWithDrafts: View = { ...mine, empty: mine.empty && !sharedDrafts.length, needs: [...needs.filter((e) => e.group === "drafts"), ...needs.filter((e) => e.group !== "drafts")] };
   const open = openMail(work, mail);
   const openD = openDraft(work, draft);
   const preview = open?.item
