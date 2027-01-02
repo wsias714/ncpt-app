@@ -75,6 +75,12 @@ function InvoiceDetailPane({ row, onBack }: { row: InvRow; onBack: () => void })
         lines={lines}
       />
       {detail?.delivery && <p className="say">Delivery: {detail.delivery}</p>}
+      {row.open && isDraft && ar.emailDraft === true && (
+        <div className="acts">
+          <span className="say">Email draft is in Julie's Gmail drafts.</span>
+          <a className="line" href="https://mail.google.com/mail/#drafts" target="_blank" rel="noopener noreferrer">Open Gmail drafts</a>
+        </div>
+      )}
       {row.open && visit && (
         <>
           {!isMonthly(visit) && visit.visitNotes.length > 0 && <p className="say"><NoteSay notes={visit.visitNotes} address /></p>}
@@ -130,7 +136,7 @@ function InvoiceDetailPane({ row, onBack }: { row: InvRow; onBack: () => void })
           )}
           {!item && ar.emailDraft === false && !row.sending && (
             <>
-              <p className="quiet">No email on file. The app sends nothing: hand it over or send it yourself.</p>
+              <p className="quiet">No email draft: this client is set to hand delivery. Hand it over or send it yourself.</p>
               <div className="acts">
                 <Act kind="outline" onClick={() => a.ask({ k: "mark", invoice: ar, action: "MARK_ISSUED" })}>Handed it over</Act>
                 <Act kind="outline" onClick={() => a.ask({ k: "mark", invoice: ar, action: "MARK_SENT" })}>Sent it another way</Act>
@@ -276,7 +282,7 @@ export function InvoicesScreen({
         >
           <span>{label(r.code)}</span>
           <span className="nowrap">{money(r.amount)}</span>
-          <span className="t-small">{[m ? monthWords(m, a.year) : r.date || r.number, deliveryShort(a.invoiceDetail.get(r.number)?.delivery ?? "")].filter(Boolean).join(" · ")}</span>
+          <span className="t-small">{[m ? monthWords(m, a.year) : r.date || r.number, r.status === "DRAFT" && r.ar?.emailDraft ? "Email draft in Gmail" : deliveryShort(a.invoiceDetail.get(r.number)?.delivery ?? "")].filter(Boolean).join(" · ")}</span>
           <span className={"t-small end" + (r.late ? " late" : "")}>{r.word}</span>
         </button>
       </li>
