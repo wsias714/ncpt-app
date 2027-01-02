@@ -8,7 +8,7 @@ import { parseMatches, type ArItem, type Match, type Tx } from "./parse.ts";
 import type { Leg, PayrollRun } from "./payroll.ts";
 import { parseUpcoming, UP_STATES, type UpcomingRow } from "./upcoming.ts";
 import type { Who } from "./who.ts";
-import { agenda, badge, buildWork, canLead, fenceLines, leadOf, otherLane, OWNER, view, WORK_SCREENS, type Entry, type Work, type WorkInput } from "./work.ts";
+import { agenda, badge, booksSoon, buildWork, canLead, fenceLines, leadOf, otherLane, OWNER, view, WORK_SCREENS, type Entry, type Work, type WorkInput } from "./work.ts";
 
 const TODAY = "2030-03-15", NOW = Date.parse("2030-03-15T20:00:00Z");
 const PEOPLE: Who[] = ["Julie", "Wade"];
@@ -78,10 +78,9 @@ describe("visits land in one part, Julie's", () => {
     const w = build({ upcoming: [visit({ state: "UPCOMING", start: "2030-03-16T09:00-08:00", visitNotes: [note, note] })] });
     expect(w.entries.map((e) => [e.kind, e.part])).toEqual([["visit", "waiting"], ["address", "needs"]]);
   });
-  it("today's own coming visits are in the agenda and in Waiting, so Today and Invoices count the same", () => {
+  it("today's own coming visits are in the agenda and in Today Waiting", () => {
     const upcoming = [visit({ state: "UPCOMING" })];
     expect(view(build({ upcoming }), "Julie", "today").waiting).toHaveLength(1);
-    expect(view(build({ upcoming }), "Julie", "ar").waiting).toHaveLength(1);
     expect(agenda(upcoming, TODAY)).toEqual([{ time: `${TODAY}T09:00-08:00`, codes: ["Customer A"] }]);
   });
 });
@@ -181,7 +180,7 @@ describe("Wade's work lands in one part, his", () => {
     expect(place(kits(30, { status: "blocked" }))).toEqual(["waiting", "first"]);
     expect(place(kits(30, { ties: [{ name: "a", label: "", value: "", note: "", status: "FAIL" }] }))).toEqual(["needs", "kits"]);
     expect(place(kits(30, {}, "done"))).toEqual(["closed", "filed"]);
-    expect(view(kits(3), "Wade", "today").needs.map((e) => e.kind)).toEqual(["deadline"]); // one filing, counted once on Today
+    expect(view(kits(3), "Wade", "tx").needs.map((e) => e.kind)).toEqual(["deadline"]); // one filing, counted once on Books
   });
 });
 
@@ -201,18 +200,18 @@ describe("the two people never share a list, a count or a primary button", () =>
     it("each entry is on a screen, and everything on yours is reachable as the other person", () => {
       for (const e of w.entries) expect(e.screens.some((s) => { const v = view(w, e.lane, s); return [...v.needs, ...v.waiting, ...v.closed].includes(e); })).toBe(true);
     });
-    it("Today holds every thing that needs someone, once", () => {
+    it("every thing that needs someone is on Today or Books", () => {
       for (const who of PEOPLE) {
-        const today = view(w, who, "today").needs, all = w.entries.filter((e) => e.lane === who && e.part === "needs");
+        const today = [...view(w, who, "today").needs, ...view(w, who, "tx").needs], all = w.entries.filter((e) => e.lane === who && e.part === "needs");
         const missing = all.filter((e) => !today.includes(e));
         for (const e of missing) expect(e.kind === "kit" && e.rows.some((d) => today.some((t) => t.kind === "deadline" && t.deadline.id === d.id))).toBe(true);
       }
     });
-    it("badge, index and heading are one number, and lacquer only on Due and Payroll run with something overdue", () => {
+    it("badge, index and heading are one number, and lacquer only on Due, Payroll run and Books with something overdue", () => {
       for (const who of PEOPLE) for (const s of WORK_SCREENS) {
         const b = badge(w, who, s), v = view(w, who, s);
         expect(b.count).toBe(v.needs.length);
-        expect(b.late).toBe((s === "deadlines" || s === "payroll") && v.needs.some((e) => e.late));
+        expect(b.late).toBe((s === "deadlines" || s === "payroll" || s === "tx") && v.needs.some((e) => e.late));
       }
       expect(badge(w, "Julie", "deadlines")).toEqual({ count: 0, late: false });
       expect(badge(w, "Wade", "reports")).toEqual({ count: 0, late: false });
@@ -261,27 +260,34 @@ describe("nothing in the published data disappears", () => {
 });
 
 describe("order", () => {
-  const order = (who: Who) => [...new Set(view(buildWork(demoInput()), who, "today").needs.map((e) => e.group))];
+  const order = (who: Who) => [...new Set(view(buildWork(demoInput()), who, who === "Julie" ? "today" : "tx").needs.map((e) => e.group))];
   it("Julie: at the visit today, emails, other visits, drafts, fixes", () => expect(order("Julie")).toEqual(["visitToday", "mails", "visits", "drafts", "links", "outside"]));
   it("Wade: the late run and payments, deadlines, kits, deposits, bank lines, fixes", () => {
     expect(order("Wade")).toEqual(["run", "legs", "deadlines", "kits", "deposits", "bank", "outside"]);
     const w = build({ payroll: run(), deadlines: [dl("open", -2), dl("open", 3, { id: "X2" })] }); // a run that is not late comes after what is
-    expect(view(w, "Wade", "today").needs.map((e) => [e.kind, e.late])).toEqual([["deadline", true], ["run", false], ["deadline", false]]);
-    expect(leadOf(view(w, "Wade", "today"))?.kind).toBe("run"); // a check-off is never the lead
+    expect(view(w, "Wade", "tx").needs.map((e) => [e.kind, e.late])).toEqual([["deadline", true], ["run", false], ["deadline", false]]);
+    expect(leadOf(view(w, "Wade", "tx"))?.kind).toBe("run"); // a check-off is never the lead
   });
   it("canLead", () => expect(canLead(only({ matches: [match({ confidence: "medium" })] }))).toBe(false));
+  it("booksSoon includes late/due-soon items and never deposits without a due date", () => {
+    const w = build({
+      matches: [match({})],
+      deadlines: [dl("open", -2, { id: "L1" }), dl("open", 5, { id: "S1" }), dl("open", 20, { id: "F1" })],
+    });
+    expect(booksSoon(w, TODAY).map((e) => e.id)).toEqual(["deadline:L1|2030", "deadline:S1|2030"]);
+  });
 });
 
 describe("a list that could not load is said, never shown as empty", () => {
   const w = build({ upcoming: null, outbox: null, outboxNote: "The email previews could not load.", matches: null, matchesFailed: true, onboarding: null, onboardingFailed: true });
   it("in its owner's lists", () => {
-    expect(view(w, "Julie", "ar").failures.map((f) => f.id)).toEqual(["visits", "mails"]);
-    expect(view(w, "Wade", "ar").failures.map((f) => f.id)).toEqual(["deposits"]);
-    expect(view(w, "Wade", "today").failures.map((f) => f.id)).toEqual(["deposits", "clients"]);
-    expect(view(w, "Wade", "ar").empty).toBe(false);
+    expect(view(w, "Julie", "ar").failures.map((f) => f.id)).toEqual(["mails"]);
+    expect(view(w, "Julie", "today").failures.map((f) => f.id)).toEqual(["visits", "mails"]);
+    expect(view(w, "Wade", "tx").failures.map((f) => f.id)).toEqual(["deposits", "clients"]);
+    expect(view(w, "Wade", "tx").empty).toBe(false);
   });
   it("and on the other person's Today", () => {
-    expect(fenceLines(view(w, "Wade", "today")).map((l) => [l.key, l.failure])).toEqual([["deposits", "Deposits could not load. Tap Refresh."], ["outside", "Clients to set up could not load. Tap Refresh."]]);
+    expect(fenceLines(view(w, "Wade", "tx")).map((l) => [l.key, l.failure])).toEqual([["deposits", "Deposits could not load. Tap Refresh."], ["outside", "Clients to set up could not load. Tap Refresh."]]);
   });
 });
 

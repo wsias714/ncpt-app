@@ -14,7 +14,7 @@ import type { Model } from "../lib/model.ts";
 import { invoiceStats, money, payrollSwingNote, periodWindow, profitPoints, totals, wagesTotal, type Period } from "../lib/parse.ts";
 import { blockerWords, clockWords, longDay, monthWords, plural, shortDay, stop, timeOf } from "../lib/say.ts";
 import { dayShort, isMonthly, md, type UpcomingRow } from "../lib/upcoming.ts";
-import { agenda, fenceLines, leadOf, otherLane, view, type Work } from "../lib/work.ts";
+import { agenda, booksSoon, fenceLines, leadOf, otherLane, view, type Entry, type Work } from "../lib/work.ts";
 import { dayTotal, planDay, totalWords, type Plan } from "../lib/week.ts";
 import type { Who } from "../lib/who.ts";
 
@@ -74,6 +74,32 @@ function Numbers({ m, go }: { m: Model; go: (s: Screen) => void }) {
 
 type Tab = "today" | "week" | "months";
 const TABS = [["today", "Today"], ["week", "Week ahead"], ["months", "Months"]] as const;
+
+function BooksSoon({ items, go }: { items: Entry[]; go: (s: Screen) => void }) {
+  if (!items.length) return null;
+  const label = (e: Entry) => {
+    if (e.kind === "run") return `Payroll run ${e.run.ref}`;
+    if (e.kind === "leg") return e.leg.label;
+    if (e.kind === "kit") return `${e.kit.title}, ${e.kit.period}`;
+    if (e.kind === "deadline") return e.deadline.title;
+    return "";
+  };
+  return (
+    <section className="zone waiting" aria-label="Books">
+      <h2 className="t-group"><span>Books</span><span className="quiet">{items.length}</span></h2>
+      <ul className="wait">
+        {items.map((e) => (
+          <li key={e.id}>
+            <button type="button" className="wrow" onClick={() => go(e.kind === "run" || e.kind === "leg" ? "payroll" : e.kind === "kit" ? "kits" : "tx")}>
+              <span>{label(e)}</span>
+              <span className={"t-small end" + (e.late ? " late" : "")}>{e.late ? "Late" : "Due soon"}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 export function TodayScreen({ m, who, work, rows, plan }: { m: Model; who: Who; work: Work; rows: UpcomingRow[] | null; plan: Plan | null }) {
   const label = useLabel(), a = useActions();
@@ -135,6 +161,7 @@ export function TodayScreen({ m, who, work, rows, plan }: { m: Model; who: Who; 
           {mine.closed.length > 0 && <ClosedZone n={mine.closed.length}><ClosedList list={mine.closed} screen="today" /></ClosedZone>}
         </>} />
       <Numbers m={m} go={a.go} />
+      <BooksSoon items={booksSoon(work, a.today)} go={a.go} />
     </>
   );
 }

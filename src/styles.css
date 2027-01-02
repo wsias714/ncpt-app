@@ -574,3 +574,4 @@ h1.t-lead.long, h3.t-lead.long { font-size: 32px; line-height: 1.12; }
 .pi-table th:first-child, .pi-table td:first-child { width: 40%; }
 .pi-total { display: flex; justify-content: space-between; align-items: baseline; margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid #000; font-size: 16px; }
 .pi-total strong { font: 400 32px/1.1 var(--display); }
+.zone > h2.t-group { display: flex; justify-content: space-between; }

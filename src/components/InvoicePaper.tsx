@@ -36,7 +36,7 @@ export function InvoicePaper({
         <span className="pi-label">Bill to</span>
         <p className="pi-client">{billTo}</p>
       </div>
-      {lines.length > 0 && (
+      {lines.length > 0 ? (
         <table className="pi-table">
           <thead>
             <tr>
@@ -57,6 +57,8 @@ export function InvoicePaper({
             ))}
           </tbody>
         </table>
+      ) : (
+        <p className="quiet pi-empty">Lines are not here yet</p>
       )}
       <div className="pi-total">
         <span>Total</span>

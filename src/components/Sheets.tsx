@@ -13,11 +13,14 @@ import { billingLabel, confirmText, dayShort, isMonthly, md, missingNote, timeRa
 import { handOver } from "../lib/work.ts";
 import type { Deadline } from "../lib/deadlines.ts";
 import { useActions, type Ask } from "./actions.ts";
-import { dueDay } from "./MailPreview.tsx";
+
 import { useLabel } from "./NamesContext.tsx";
 import { Alternatives, matchTitle } from "./Needs.tsx";
 import { Sheet } from "./Sheet.tsx";
 import { Sum } from "./ui.tsx";
+
+/** "12/28", or the date as the script wrote it. */
+const dueDay = (i: { due: string }): string => (/^\d{4}-/.test(i.due) ? md(i.due) : i.due);
 
 const Q = ({ children }: { children: ReactNode }) => <p className="quiet">{children}</p>;
 

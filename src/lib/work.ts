@@ -9,7 +9,7 @@ import type { AppLink, LinkClient, NoAddress } from "./links.ts";
 import type { OnboardingRow } from "./onboarding.ts";
 import { canApprove, notDone, type MarkAction, type OutboxItem, type OutboxRequest } from "./outbox.ts";
 import {
-  daysBetween, invoiceStats, isOpen, isPending, matchAnswer, needsBooking, proposedMatches, recentTransactions, rejection,
+  daysBetween, invoiceStats, isOpen, isPending, matchAnswer, needsBooking, proposedMatches, rejection,
   type ArItem, type Decision, type Match, type MatchChoice, type Tx,
 } from "./parse.ts";
 import type { ApprovalAction, Leg, PayrollRun } from "./payroll.ts";
@@ -102,9 +102,10 @@ const visitDate = (r: UpcomingRow) => (r.start || r.invoiceDate).slice(0, 10);
 const PAYROLL_IDS = new Set(["I1", "F2", "C3"]);
 export const deadlineKey = (d: { id: string; period: string }): string => d.id + "|" + d.period;
 
-const SOON = 7, FAR = 90, TODAY_AHEAD = 30; // days. Today lists waiting dates up to TODAY_AHEAD; Due lists them all
+const SOON = 7, FAR = 90; // days
+const ON_TODAY: readonly WorkScreen[] = ["today"];
 const ON_INVOICES: readonly WorkScreen[] = ["today", "ar"];
-const ON_PAYROLL: readonly WorkScreen[] = ["today", "deadlines", "payroll"];
+const ON_PAYROLL: readonly WorkScreen[] = ["tx", "deadlines", "payroll"];
 
 type Push = (b: Body, p: Omit<Place, "late"> & { late?: boolean }) => void;
 
@@ -123,18 +124,18 @@ function visitEntries(i: WorkInput, push: Push): void {
       case "READY": {
         const asked = !!row.key && i.requestedVisits.has(row.key);
         const failed = asked && notDone(i.askedAt.get(row.key), row.published, i.now);
-        if (!canCreate(row)) push({ kind: "visit", row, state: "nokey" }, { id, part: "waiting", group: "visit", screens: ON_INVOICES });
-        else if (asked && !failed) push({ kind: "visit", row, state: "requested" }, { id, part: "waiting", group: "goout", screens: ON_INVOICES });
-        else push({ kind: "visit", row, state: failed ? "retry" : "create" }, { id, part: "needs", group: isToday && handOver(row) ? "visitToday" : "visits", screens: ON_INVOICES });
+        if (!canCreate(row)) push({ kind: "visit", row, state: "nokey" }, { id, part: "waiting", group: "visit", screens: ON_TODAY });
+        else if (asked && !failed) push({ kind: "visit", row, state: "requested" }, { id, part: "waiting", group: "goout", screens: ON_TODAY });
+        else push({ kind: "visit", row, state: failed ? "retry" : "create" }, { id, part: "needs", group: isToday && handOver(row) ? "visitToday" : "visits", screens: ON_TODAY });
         break;
       }
-      case "UPCOMING": push({ kind: "visit", row, state: isMonthly(row) ? "month" : "coming" }, { id, part: "waiting", group: "visit", screens: ON_INVOICES }); break;
-      case "WAVE": push({ kind: "visit", row, state: "wave" }, { id, part: "waiting", group: "visit", screens: ON_INVOICES }); break;
+      case "UPCOMING": push({ kind: "visit", row, state: isMonthly(row) ? "month" : "coming" }, { id, part: "waiting", group: "visit", screens: ON_TODAY }); break;
+      case "WAVE": push({ kind: "visit", row, state: "wave" }, { id, part: "waiting", group: "visit", screens: ON_TODAY }); break;
       case "DRAFTED":
         // Shown once, as its email or its draft; on its own only while neither has reached the app.
-        if (!row.number || (!known.has(row.number) && row.email !== "N")) push({ kind: "visit", row, state: "drafted" }, { id, part: "waiting", group: "goout", screens: ON_INVOICES });
+        if (!row.number || (!known.has(row.number) && row.email !== "N")) push({ kind: "visit", row, state: "drafted" }, { id, part: "waiting", group: "goout", screens: ON_TODAY });
         break;
-      default: push({ kind: "visit", row, state: "billed" }, { id, part: "closed", group: "billed", screens: ON_INVOICES });
+      default: push({ kind: "visit", row, state: "billed" }, { id, part: "closed", group: "billed", screens: ON_TODAY });
     }
   });
   // Missing addresses: the visits' own notes, plus every coming appointment the script checked (weeks ahead, and
@@ -146,23 +147,23 @@ function visitEntries(i: WorkInput, push: Push): void {
     const note = gaps.get(key)?.note ?? { date, code: x.code, over: false, filed: false, docId: "", blank: null, address: false };
     gaps.set(key, { kind: "address", note, time: x.code ? "" : x.start, onFile: x.onFile });
   }
-  for (const [key, body] of [...gaps].sort((a, b) => a[0].localeCompare(b[0]))) push(body, { id: "address:" + key, part: "needs", group: "outside", screens: ON_INVOICES });
+  for (const [key, body] of [...gaps].sort((a, b) => a[0].localeCompare(b[0]))) push(body, { id: "address:" + key, part: "needs", group: "outside", screens: ON_TODAY });
   for (const row of rows.filter((r) => r.state === "UNLINKED" && r.key && r.start).sort((a, b) => a.start.localeCompare(b.start))) {
     const said = i.answered.get(row.key), id = "unlinked:" + row.key;
     const failed = !!said && said !== "UNLINK" && notDone(i.askedAt.get(row.key), row.published, i.now);
-    if (said && said !== "UNLINK" && !failed) push({ kind: "unlinked", row, state: "saving" }, { id, part: "waiting", group: "goout", screens: ON_INVOICES });
-    else push({ kind: "unlinked", row, state: failed ? "retry" : "ask" }, { id, part: "needs", group: "links", screens: ON_INVOICES });
+    if (said && said !== "UNLINK" && !failed) push({ kind: "unlinked", row, state: "saving" }, { id, part: "waiting", group: "goout", screens: ON_TODAY });
+    else push({ kind: "unlinked", row, state: failed ? "retry" : "ask" }, { id, part: "needs", group: "links", screens: ON_TODAY });
   }
   const prospects = new Set(i.clients.filter((c) => c.prospect).map((c) => c.code));
   for (const c of i.clients.filter((x) => x.prospect && i.answered.get(x.code) !== "DROP")) { // archived: gone at once
     const calls = i.links.filter((l) => l.kind === "PROSPECT" && l.code === c.code);
     const saved = calls.some((l) => i.answered.get(l.key) === "UNLINK");
-    push({ kind: "prospect", code: c.code, price: c.price, calls, saved }, { id: "prospect:" + c.code, part: "waiting", group: "prospects", screens: ON_INVOICES });
+    push({ kind: "prospect", code: c.code, price: c.price, calls, saved }, { id: "prospect:" + c.code, part: "waiting", group: "prospects", screens: ON_TODAY });
   }
   for (const link of i.links.filter((l) => !(l.kind === "PROSPECT" && prospects.has(l.code)))) {
     const month = (r: UpcomingRow) => (isMonthly(r) ? (r.invoiceDate || r.start).slice(0, 7) : visitDate(r));
     const billed = rows.find((r) => r.code === link.code && r.number && month(r) === link.start.slice(0, isMonthly(r) ? 7 : 10));
-    push({ kind: "linked", link, invoiced: billed?.number ?? "", undoing: i.answered.get(link.key) === "UNLINK" }, { id: "linked:" + link.key, part: "closed", group: "linked", screens: ON_INVOICES });
+    push({ kind: "linked", link, invoiced: billed?.number ?? "", undoing: i.answered.get(link.key) === "UNLINK" }, { id: "linked:" + link.key, part: "closed", group: "linked", screens: ON_TODAY });
   }
 }
 
@@ -260,7 +261,7 @@ function dueEntries(i: WorkInput, push: Push): void {
       canCheck: !done && canCheckOff(d, !!kit) && !toPayroll, earlier: done && !here && left !== null && left < 0,
     };
     const put = (part: Part, group: Group, late = false) =>
-      push(b, { id, part, group, late, screens: left !== null && left <= TODAY_AHEAD ? ["today", "deadlines"] : ["deadlines"] });
+      push(b, { id, part, group, late, screens: part === "needs" ? ["tx", "deadlines"] : ["deadlines"] });
     if (done) push(b, { id, part: "closed", group: "done", screens: here ? ["today", "deadlines"] : ["deadlines"] });
     else if (d.state === "exempt") push(b, { id, part: "closed", group: "exempt", screens: ["deadlines"] });
     else if (isRun) put("waiting", "forbank"); // approved: what is left is its payments, which have entries of their own
@@ -281,7 +282,7 @@ function dueEntries(i: WorkInput, push: Push): void {
     const id = "kit:" + deadlineKey(kit), late = daysLeft !== null && daysLeft < 0;
     if (rows.length ? open.length === 0 : i.filed.has(deadlineKey(kit))) push(b, { id, part: "closed", group: "filed", screens: ["kits"] });
     else if (failingTies(kit).length > 0 || late || (daysLeft !== null && daysLeft <= SOON && !blocked)) {
-      push(b, { id, part: "needs", group: "kits", late, screens: open.some((r) => needy.has(deadlineKey(r))) ? ["kits"] : ["today", "kits"] });
+      push(b, { id, part: "needs", group: "kits", late, screens: open.some((r) => needy.has(deadlineKey(r))) ? ["kits"] : ["tx", "kits"] });
     } else push(b, { id, part: "waiting", group: blocked ? "first" : daysLeft === null ? "nodate" : "date", screens: ["kits"] });
   }
 }
@@ -290,17 +291,16 @@ function booksEntries(i: WorkInput, push: Push): void {
   const rank = { high: 0, medium: 1, low: 2 } as const;
   for (const match of proposedMatches(i.matches ?? []).sort((a, b) => rank[a.confidence] - rank[b.confidence])) {
     const answer = matchAnswer(match.id, i.matchAnswers, i.latest);
-    push({ kind: "match", match, answer }, { id: "match:" + match.id, part: answer ? "waiting" : "needs", group: answer ? "hourly" : "deposits", screens: ON_INVOICES });
+    push({ kind: "match", match, answer }, { id: "match:" + match.id, part: answer ? "waiting" : "needs", group: answer ? "hourly" : "deposits", screens: ["tx"] });
   }
-  const recent = new Set(recentTransactions(i.txs, i.today));
   i.txs.forEach((tx, n) => {
     const b: Body = { kind: "bank", tx, rejected: rejection(tx, i.latest) }, id = `bank:${tx.entry}#${n}`;
-    if (needsBooking(tx, i.latest)) push(b, { id, part: "needs", group: "bank", screens: ["today", "tx"] });
-    else if (isPending(tx, i.latest)) push(b, { id, part: "waiting", group: "hourly", screens: ["today", "tx"] });
-    else push(b, { id, part: "closed", group: "lines", screens: recent.has(tx) ? ["today", "tx"] : ["tx"] });
+    if (needsBooking(tx, i.latest)) push(b, { id, part: "needs", group: "bank", screens: ["tx"] });
+    else if (isPending(tx, i.latest)) push(b, { id, part: "waiting", group: "hourly", screens: ["tx"] });
+    else push(b, { id, part: "closed", group: "lines", screens: ["tx"] });
   });
-  i.closeBlockers.forEach((text, n) => push({ kind: "blocker", text }, { id: "blocker:" + n, part: "needs", group: "outside", screens: ["today", "tx"] }));
-  for (const row of i.onboarding ?? []) push({ kind: "client", row }, { id: "client:" + row.code, part: "needs", group: "outside", screens: ["today"] });
+  i.closeBlockers.forEach((text, n) => push({ kind: "blocker", text }, { id: "blocker:" + n, part: "needs", group: "outside", screens: ["tx"] }));
+  for (const row of i.onboarding ?? []) push({ kind: "client", row }, { id: "client:" + row.code, part: "needs", group: "outside", screens: ["tx"] });
 }
 
 // Position in a list. In Needs a late payroll run and late payments come first, then late deadlines, then what is due soon.
@@ -320,10 +320,10 @@ export function buildWork(i: WorkInput): Work {
   booksEntries(i, push);
   entries.sort((a, b) => place(a) - place(b)); // stable: each builder already sorted inside its groups
   const failures: Failure[] = [];
-  if (i.upcoming === null) failures.push({ id: "visits", lane: "Julie", group: "visits", screens: ON_INVOICES, text: "Visits could not load. Tap Refresh." });
+  if (i.upcoming === null) failures.push({ id: "visits", lane: "Julie", group: "visits", screens: ON_TODAY, text: "Visits could not load. Tap Refresh." });
   if (i.outboxNote) failures.push({ id: "mails", lane: "Julie", group: "mails", screens: ON_INVOICES, text: i.outboxNote });
-  if (i.matchesFailed) failures.push({ id: "deposits", lane: "Wade", group: "deposits", screens: ON_INVOICES, text: "Deposits could not load. Tap Refresh." });
-  if (i.onboardingFailed) failures.push({ id: "clients", lane: "Wade", group: "outside", screens: ["today"], text: "Clients to set up could not load. Tap Refresh." });
+  if (i.matchesFailed) failures.push({ id: "deposits", lane: "Wade", group: "deposits", screens: ["tx"], text: "Deposits could not load. Tap Refresh." });
+  if (i.onboardingFailed) failures.push({ id: "clients", lane: "Wade", group: "outside", screens: ["tx"], text: "Clients to set up could not load. Tap Refresh." });
   return { entries, failures };
 }
 
@@ -351,7 +351,30 @@ export interface Badge { count: number; late: boolean }
 export function badge(w: Work, who: Lane, screen: string): Badge {
   if (!(WORK_SCREENS as readonly string[]).includes(screen)) return { count: 0, late: false };
   const v = view(w, who, screen as WorkScreen);
-  return { count: v.needs.length, late: (screen === "deadlines" || screen === "payroll") && v.overdue };
+  return { count: v.needs.length, late: (screen === "deadlines" || screen === "payroll" || screen === "tx") && v.overdue };
+}
+
+/** Books/Wade "needs" items that are late or due within 7 days, for the small Books section at the bottom of Today.
+ *  Deposits without a due date never show on Today. */
+export function booksSoon(w: Work, today: string): Entry[] {
+  return w.entries.filter((e) => {
+    if (e.lane !== "Wade" || e.part !== "needs") return false;
+    if (e.kind === "deadline") return e.late || (e.deadline.daysLeft !== null && e.deadline.daysLeft <= SOON);
+    if (e.kind === "kit") return e.late || (e.daysLeft !== null && e.daysLeft <= SOON);
+    if (e.kind === "run") {
+      if (e.late) return true;
+      if (!e.run.runBy) return false;
+      const d = daysBetween(today, e.run.runBy);
+      return d !== null && d <= SOON;
+    }
+    if (e.kind === "leg") {
+      if (e.late) return true;
+      if (!e.leg.clearBy) return false;
+      const d = daysBetween(today, e.leg.clearBy);
+      return d !== null && d <= SOON;
+    }
+    return false;
+  });
 }
 
 /** Has an action of its own: never one that records something done elsewhere, never a doubtful deposit, never a bank line. */

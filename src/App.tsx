@@ -380,7 +380,7 @@ export function App() {
       <Shell {...shell}>
         {error && <p className="late banner" role="alert">{error}</p>}
         {screen === "today" && <TodayScreen key={todayVisit} m={{ ...model, deadlines }} who={who} work={work} rows={upcoming} plan={plan} />}
-        {screen === "ar" && <InvoicesScreen who={who} work={work} mail={mail} closeMail={() => { setMail(null); setLand("mails"); }} draft={draft} closeDraft={() => { setDraft(null); setLand("drafts"); }} />}
+        {screen === "ar" && <InvoicesScreen work={work} invoices={model.invoices} mail={mail} closeMail={() => { setMail(null); setLand("mails"); }} draft={draft} closeDraft={() => { setDraft(null); setLand("drafts"); }} />}
         {screen === "deadlines" && <DueScreen rows={deadlines} who={who} work={work} />}
         {screen === "payroll" && <PayrollScreen run={model.payroll} recorded={approvalSent} who={who} work={work} today={today} />}
         {screen === "kits" && (

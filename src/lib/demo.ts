@@ -273,11 +273,12 @@ export function demoOutboxFor(search: string, today: string): Grid {
 }
 export const demoOutboxOn = (search: string, namesOn: boolean): boolean => namesOn || new URLSearchParams(search).get("outbox") === "on";
 
-/** Made-up App Invoice Detail for invoice 9199 (no-email draft) and 9101 (email invoice). */
+/** Made-up App Invoice Detail: drafts, open, and paid history with lines (9108 intentionally omitted for "no lines"). */
 export function demoInvoiceDetail(): Grid {
   return [
     [...INVOICE_DETAIL_HEAD],
     ["9199", JSON.stringify([{ description: "Physical therapy session", quantity: 1, unit_price: 200 }]), "https://example.com/invoice-9199.pdf"],
     ["9101", JSON.stringify([{ description: "Physical therapy treatment", quantity: 1, unit_price: 200 }]), "https://drive.example.com/9101"],
+    ["9107", JSON.stringify([{ description: "Physical therapy evaluation", quantity: 1, unit_price: 250 }, { description: "Physical therapy treatment", quantity: 3.25, unit_price: 200 }]), "https://drive.example.com/9107"],
   ];
 }
