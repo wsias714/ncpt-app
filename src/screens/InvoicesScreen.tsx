@@ -10,11 +10,12 @@ import { canApprove, cardState, type OutboxItem } from "../lib/outbox.ts";
 import { deliveryShort } from "../lib/invoiceDetail.ts";
 import { money, type ArItem } from "../lib/parse.ts";
 import { monthWords } from "../lib/say.ts";
-import { isMonthly, md } from "../lib/upcoming.ts";
+import { addDays, dayShort, isMonthly, md, timeRange, type UpcomingRow } from "../lib/upcoming.ts";
+import type { Plan } from "../lib/week.ts";
 import type { EntryOf, Work } from "../lib/work.ts";
 
-type Tab = "open" | "history";
-const TABS = [["open", "Open"], ["history", "History"]] as const;
+type Tab = "open" | "upcoming" | "history";
+const TABS = [["open", "Open"], ["upcoming", "Upcoming"], ["history", "History"]] as const;
 
 interface InvRow {
   number: string;
@@ -136,10 +137,10 @@ function InvoiceDetailPane({ row, onBack }: { row: InvRow; onBack: () => void })
           )}
           {!item && ar.emailDraft === false && !row.sending && (
             <>
-              <p className="quiet">No email draft: this client is set to hand delivery. Hand it over or send it yourself.</p>
+              <p className="quiet">{a.canEmail ? "Not delivered yet. Email it, or hand it over." : "Emailing from here is not switched on yet."}</p>
               <div className="acts">
+                {a.canEmail && <Act kind="solid" onClick={() => a.ask({ k: "mark", invoice: ar, action: "EMAIL_DRAFT" })}>Email it</Act>}
                 <Act kind="outline" onClick={() => a.ask({ k: "mark", invoice: ar, action: "MARK_ISSUED" })}>Handed it over</Act>
-                <Act kind="outline" onClick={() => a.ask({ k: "mark", invoice: ar, action: "MARK_SENT" })}>Sent it another way</Act>
               </div>
             </>
           )}
@@ -166,6 +167,8 @@ export function openDraft(work: Work, number: string | null): EntryOf<"draft"> |
 export function InvoicesScreen({
   work,
   invoices,
+  upcoming,
+  plan,
   mail,
   closeMail,
   draft,
@@ -173,6 +176,8 @@ export function InvoicesScreen({
 }: {
   work: Work;
   invoices: ArItem[];
+  upcoming?: UpcomingRow[] | null;
+  plan?: Plan | null;
   mail: string | null;
   closeMail: () => void;
   draft: string | null;
@@ -289,6 +294,65 @@ export function InvoicesScreen({
     );
   };
 
+  const endDay = addDays(a.today, 6);
+  // Not a hook: it sits below the early return above.
+  const upcomingDays = (() => {
+    const byDay = new Map<string, UpcomingRow[]>();
+    const push = (date: string, r: UpcomingRow) => {
+      const list = byDay.get(date) ?? [];
+      list.push(r);
+      byDay.set(date, list);
+    };
+    const nextVisitFor = (code: string): string | null => {
+      if (!plan) return null;
+      for (let i = 0; i < 7; i++) {
+        const d = addDays(a.today, i);
+        const day = plan.days.get(d);
+        if (day?.stops.some((s) => s.kind === "VISIT" && s.codes.includes(code))) return d;
+      }
+      return null;
+    };
+    for (const r of upcoming ?? []) {
+      if (r.state !== "UPCOMING" && r.state !== "READY") continue;
+      if (isMonthly(r)) {
+        const d = nextVisitFor(r.code);
+        if (d) push(d, r);
+      } else {
+        const d = r.start.slice(0, 10);
+        if (d >= a.today && d <= endDay) push(d, r);
+      }
+    }
+    return [...byDay.entries()].sort((x, y) => x[0].localeCompare(y[0]));
+  })();
+
+  const renderUpcomingRow = (r: UpcomingRow) => {
+    if (isMonthly(r)) {
+      const done = r.visits ?? 0;
+      const m = /(\d+)\s+of\s+(\d+)\s+visits/i.exec(r.note);
+      const total = m ? Number(m[2]) : done;
+      const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+      return (
+        <li key={r.key} className="wrow" style={{ cursor: "default", display: "block" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            <span>{label(r.code)}</span>
+            <span className="t-small quiet">{`Monthly: ${done} of ${total} visits done, ${money(r.amount ?? 0)} so far, bills ${md(r.readyAt || r.end)}`}</span>
+          </div>
+          <div aria-hidden="true" style={{ height: 4, background: "var(--line, #e5e5e5)", borderRadius: 2, marginTop: 6, overflow: "hidden" }}>
+            <div style={{ height: "100%", width: `${pct}%`, background: "var(--ink, #111)" }} />
+          </div>
+        </li>
+      );
+    }
+    return (
+      <li key={r.key} className="wrow" style={{ cursor: "default" }}>
+        <span>{label(r.code)}</span>
+        <span className="nowrap">{money(r.amount ?? 0)}</span>
+        <span className="t-small">{timeRange(r.start, r.end)}</span>
+        <span className="t-small end quiet">{r.state === "READY" ? "Ready" : "Upcoming"}</span>
+      </li>
+    );
+  };
+
   return (
     <div className="desk">
       <div className="list">
@@ -302,6 +366,22 @@ export function InvoicesScreen({
               <p className="quiet">Nothing open.</p>
             ) : (
               <ul className="wait">{openRows.map(renderRow)}</ul>
+            )}
+          </section>
+        ) : tab === "upcoming" ? (
+          <section className="zone needs" style={{ paddingTop: "var(--s4)" }}>
+            {upcomingDays.length === 0 ? (
+              <p className="quiet">No visits in the next week.</p>
+            ) : (
+              upcomingDays.map(([date, rows]) => (
+                <div key={date} className="group">
+                  <h2 className="t-group">
+                    <span>{dayShort(date)}</span>
+                    <span className="quiet">{rows.length}</span>
+                  </h2>
+                  <ul className="wait">{rows.map(renderUpcomingRow)}</ul>
+                </div>
+              ))
             )}
           </section>
         ) : (

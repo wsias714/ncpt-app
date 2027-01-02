@@ -26,7 +26,7 @@ export function Row({ name, right, detail, end, late, more, children }: RowProps
 }
 
 const REQUEST_WORDS = { sending: "sends within a minute", closing: "closed without emailing. The draft is discarded within a minute", nopreview: "drafted; tap Refresh for the preview" } as const;
-const MARKED = { MARK_ISSUED: "Marked issued. It moves in about a minute", MARK_SENT: "Marked sent. It moves in about a minute", VOID: "Voided. It moves in about a minute" } as const;
+const MARKED = { MARK_ISSUED: "Marked issued. It moves in about a minute", MARK_SENT: "Marked sent. It moves in about a minute", VOID: "Voided. It moves in about a minute", EMAIL_DRAFT: "Making the email draft. About a minute" } as const;
 
 function SendingRow({ e }: { e: EntryOf<"mail"> }) {
   const label = useLabel(), a = useActions();

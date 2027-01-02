@@ -88,6 +88,9 @@ export function demoUpcoming(today: string): Grid {
     [`M-${month}-CustomerB`, "Customer B", "monthly", `${month}-02T09:00-08:00`, `${monthEnd}T10:30-08:00`, "4.5", "3", "1012.50", `${month}-01`,
       `${monthEnd}T10:30-08:00`, "UPCOMING", "", `3 of 5 visits, 4.5 h, $1,012.50 so far, ready ${Number(monthEnd.slice(5, 7))}/${Number(monthEnd.slice(8))}; 2 without a visit note yet`,
       "fp-monthly-b", pub, JSON.stringify([visit("Customer B", d(-8)), visit("Customer J", d(-8), "Subjective,Assessment"), visit("Customer B", d(-5), "none"), visit("Customer B", d(-1), "")])],
+    [`M-${month}-CustomerL`, "Customer L", "monthly", `${month}-04T11:00-08:00`, `${monthEnd}T12:00-08:00`, "2", "2", "400.00", `${month}-01`,
+      `${monthEnd}T12:00-08:00`, "UPCOMING", "", `2 of 4 visits, 2 h, $400 so far, ready ${Number(monthEnd.slice(5, 7))}/${Number(monthEnd.slice(8))}`,
+      "fp-monthly-l", pub, ""],
     ["U-demo-1", "Customer M", "", t(-5, "16:30"), t(-5, "17:30"), "", "1", "", "", "", "UNLINKED", "", "", "fp-u1", pub, ""],
     ["U-demo-2", "", "", t(-3, "15:30"), t(-3, "16:30"), "", "1", "", "", "", "UNLINKED", "", "", "fp-u2", pub, ""],
   ];
@@ -228,7 +231,7 @@ export function demoWeekFor(search: string, today: string): Grid {
   return [[...WEEK_HEAD],
     row(0, "08:00", "09:00", "Customer C", "VISIT", "18", "7.2"), row(0, "18:00", "19:00", "Customer D", "VISIT", "26", "11.4"), home(0, "31", "14"),
     row(1, "10:30", "11:30", "Customer D, Customer BL", "VISIT", "38", "18.4"), row(1, "11:45", "13:00", "Customer E", "VISIT", "32", "16"), home(1, "24", "9.8"),
-    row(2, "10:00", "11:00", "Customer G", "VISIT", "22", "8.5"), row(2, "14:00", "15:00", "", "UNLINKED", "14", "5"), home(2, "25", "10"),
+    row(2, "10:00", "11:00", "Customer G", "VISIT", "22", "8.5"), row(2, "14:00", "15:00", "Customer B", "VISIT", "14", "5"), home(2, "25", "10"),
     row(3, "09:00", "10:00", "Customer A", "VISIT", "", "", "NO_ADDRESS"), row(3, "12:00", "13:00", "Customer H", "VISIT"), home(3, "20", "8"),
     row(4, "14:00", "15:00", "Customer D", "CANCELLED"), row(5, "16:00", "17:00", "Customer H", "VISIT", "44", "21.3"), home(5, "41", "21.3")];
 }

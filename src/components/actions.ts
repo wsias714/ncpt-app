@@ -36,6 +36,7 @@ export interface Actions {
   openKit: (k: Kit) => void;
   cancelSend: (i: OutboxItem) => Promise<void>;
   namesOn: boolean; forcedOff: boolean; turnNamesOn: () => void;
+  canEmail: boolean;
   mileage: ReadonlyMap<string, MileageVisit> | undefined;
   invoiceDetail: ReadonlyMap<string, InvoiceDetail>;
   clients: LinkClient[]; // who an unlinked calendar event can be linked to

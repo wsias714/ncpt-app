@@ -360,9 +360,10 @@ export function App() {
     else await actOnPayroll(q.action, q.run);
     if (q.k === "send" || q.k === "closeout") setMail(null); // never moves on to the next email by itself
     if (q.k === "mark") setDraft(null);
-    setSaid(SAID[q.k]);
+    setSaid(q.k === "mark" && q.action === "EMAIL_DRAFT" ? "Making the email draft. It appears in about a minute; tap Refresh." : SAID[q.k]);
   };
 
+  const canEmail = !!upcoming?.some((r) => !!r.email);
   const actions: Actions = {
     today, year: today.slice(0, 4), go, ask: (q) => { setSaid(""); setAsk(q); },
     readMail: (number) => { if (screen !== "ar") go("ar"); setDraft(null); setMail(number); if (!matchMedia("(min-width: 1000px)").matches) window.scrollTo({ top: 0, behavior: "instant" }); },
@@ -370,6 +371,7 @@ export function App() {
     openKit: (k) => { go("kits"); setKitSel(deadlineKey(k)); },
     cancelSend: async (i) => { await requestSend("CANCEL", i); setSaid("Send cancelled. The email is back under Needs you."); },
     namesOn, forcedOff, turnNamesOn: () => { if (!namesOn) toggleNames(); },
+    canEmail,
     mileage: mileage?.visits, invoiceDetail, clients: links.clients, latest: model.latest, accountNames: model.accountNames,
   };
   const shell: ShellProps = { screen, who, work, busy, namesOn, forcedOff, go, onRefresh: () => { void load(true); }, onNames: toggleNames, onFeedback: () => feedback?.open(), onSignOut: doSignOut };
@@ -380,7 +382,7 @@ export function App() {
       <Shell {...shell}>
         {error && <p className="late banner" role="alert">{error}</p>}
         {screen === "today" && <TodayScreen key={todayVisit} m={{ ...model, deadlines }} who={who} work={work} rows={upcoming} plan={plan} />}
-        {screen === "ar" && <InvoicesScreen work={work} invoices={model.invoices} mail={mail} closeMail={() => { setMail(null); setLand("mails"); }} draft={draft} closeDraft={() => { setDraft(null); setLand("drafts"); }} />}
+        {screen === "ar" && <InvoicesScreen work={work} invoices={model.invoices} upcoming={upcoming} plan={plan} mail={mail} closeMail={() => { setMail(null); setLand("mails"); }} draft={draft} closeDraft={() => { setDraft(null); setLand("drafts"); }} />}
         {screen === "deadlines" && <DueScreen rows={deadlines} who={who} work={work} />}
         {screen === "payroll" && <PayrollScreen run={model.payroll} recorded={approvalSent} who={who} work={work} today={today} />}
         {screen === "kits" && (
