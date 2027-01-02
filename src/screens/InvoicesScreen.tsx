@@ -282,7 +282,7 @@ export function InvoicesScreen({
         >
           <span>{label(r.code)}</span>
           <span className="nowrap">{money(r.amount)}</span>
-          <span className="t-small">{[m ? monthWords(m, a.year) : r.date || r.number, r.status === "DRAFT" && r.ar?.emailDraft ? "Email draft in Gmail" : deliveryShort(a.invoiceDetail.get(r.number)?.delivery ?? "")].filter(Boolean).join(" · ")}</span>
+          <span className="t-small">{[m ? monthWords(m, a.year) : r.date || r.number, r.status === "DRAFT" && (r.ar?.emailDraft || r.mailEntry) ? "Email draft in Gmail" : deliveryShort(a.invoiceDetail.get(r.number)?.delivery ?? "")].filter(Boolean).join(" · ")}</span>
           <span className={"t-small end" + (r.late ? " late" : "")}>{r.word}</span>
         </button>
       </li>
