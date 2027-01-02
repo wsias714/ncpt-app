@@ -10,6 +10,7 @@ describe("parseInvoiceDetail", () => {
     ];
     const map = parseInvoiceDetail(grid);
     expect(map.get("9199")).toEqual({
+      delivery: "",
       number: "9199",
       lines: [{ description: "Physical therapy session", quantity: 1, unitPrice: 200 }],
       pdf: "https://example.com/9199.pdf",
@@ -20,6 +21,6 @@ describe("parseInvoiceDetail", () => {
   it("returns empty map for missing tab or unreadable JSON", () => {
     expect(parseInvoiceDetail([]).size).toBe(0);
     const map = parseInvoiceDetail([[...INVOICE_DETAIL_HEAD], ["9200", "{bad", "https://example.com/9200.pdf"]]);
-    expect(map.get("9200")).toEqual({ number: "9200", lines: [], pdf: "https://example.com/9200.pdf" });
+    expect(map.get("9200")).toEqual({ number: "9200", lines: [], pdf: "https://example.com/9200.pdf", delivery: "" });
   });
 });

@@ -277,8 +277,8 @@ export const demoOutboxOn = (search: string, namesOn: boolean): boolean => names
 export function demoInvoiceDetail(): Grid {
   return [
     [...INVOICE_DETAIL_HEAD],
-    ["9199", JSON.stringify([{ description: "Physical therapy session", quantity: 1, unit_price: 200 }]), "https://example.com/invoice-9199.pdf"],
+    ["9199", JSON.stringify([{ description: "Physical therapy session", quantity: 1, unit_price: 200 }]), "https://example.com/invoice-9199.pdf", "Not delivered yet"],
     ["9101", JSON.stringify([{ description: "Physical therapy treatment", quantity: 1, unit_price: 200 }]), "https://drive.example.com/9101"],
-    ["9107", JSON.stringify([{ description: "Physical therapy evaluation", quantity: 1, unit_price: 250 }, { description: "Physical therapy treatment", quantity: 3.25, unit_price: 200 }]), "https://drive.example.com/9107"],
+    ["9107", JSON.stringify([{ description: "Physical therapy evaluation", quantity: 1, unit_price: 250 }, { description: "Physical therapy treatment", quantity: 3.25, unit_price: 200 }]), "https://drive.example.com/9107", "Handed over 12/30"],
   ];
 }

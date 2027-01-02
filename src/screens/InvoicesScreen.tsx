@@ -7,6 +7,7 @@ import { useLabel } from "../components/NamesContext.tsx";
 import { mailProblem, MonthNotes, NoteLinks, NoteSay } from "../components/Needs.tsx";
 import { Act, Head, TextTabs, useDesktop } from "../components/ui.tsx";
 import { canApprove, cardState, type OutboxItem } from "../lib/outbox.ts";
+import { deliveryShort } from "../lib/invoiceDetail.ts";
 import { money, type ArItem } from "../lib/parse.ts";
 import { monthWords } from "../lib/say.ts";
 import { isMonthly, md } from "../lib/upcoming.ts";
@@ -73,6 +74,7 @@ function InvoiceDetailPane({ row, onBack }: { row: InvRow; onBack: () => void })
         total={row.amount}
         lines={lines}
       />
+      {detail?.delivery && <p className="say">Delivery: {detail.delivery}</p>}
       {row.open && visit && (
         <>
           {!isMonthly(visit) && visit.visitNotes.length > 0 && <p className="say"><NoteSay notes={visit.visitNotes} address /></p>}
@@ -274,7 +276,7 @@ export function InvoicesScreen({
         >
           <span>{label(r.code)}</span>
           <span className="nowrap">{money(r.amount)}</span>
-          <span className="t-small">{m ? monthWords(m, a.year) : r.date || r.number}</span>
+          <span className="t-small">{[m ? monthWords(m, a.year) : r.date || r.number, deliveryShort(a.invoiceDetail.get(r.number)?.delivery ?? "")].filter(Boolean).join(" · ")}</span>
           <span className={"t-small end" + (r.late ? " late" : "")}>{r.word}</span>
         </button>
       </li>

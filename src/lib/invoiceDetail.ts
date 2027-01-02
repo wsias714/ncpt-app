@@ -3,7 +3,7 @@
 import { text, toNumber, type Grid } from "./parse.ts";
 
 export const INVOICE_DETAIL_TAB = "App Invoice Detail";
-export const INVOICE_DETAIL_HEAD = ["Number", "Lines", "PDF"] as const;
+export const INVOICE_DETAIL_HEAD = ["Number", "Lines", "PDF", "Delivery"] as const;
 
 export interface InvoiceLine {
   description: string;
@@ -15,7 +15,11 @@ export interface InvoiceDetail {
   number: string;
   lines: InvoiceLine[];
   pdf: string;
+  delivery: string; // how it went out, in words; "" on an older grid
 }
+
+/** The few words a list row has room for: no date, no "method not recorded". */
+export const deliveryShort = (s: string): string => s.replace(/ \d{1,2}\/\d{1,2}$/, "").replace(/, method not recorded$/, "");
 
 export function parseInvoiceDetail(grid: Grid): Map<string, InvoiceDetail> {
   const out = new Map<string, InvoiceDetail>();
@@ -25,6 +29,7 @@ export function parseInvoiceDetail(grid: Grid): Map<string, InvoiceDetail> {
   const cNum = at("Number", 0);
   const cLines = at("Lines", 1);
   const cPdf = at("PDF", 2);
+  const cDelivery = at("Delivery", 3);
   for (const r of grid.slice(1)) {
     const number = text(r[cNum]);
     if (!number) continue;
@@ -46,7 +51,7 @@ export function parseInvoiceDetail(grid: Grid): Map<string, InvoiceDetail> {
         lines = [];
       }
     }
-    out.set(number, { number, lines, pdf: text(r[cPdf]) });
+    out.set(number, { number, lines, pdf: text(r[cPdf]), delivery: text(r[cDelivery]) });
   }
   return out;
 }
